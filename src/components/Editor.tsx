@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChecklistItem, Note, NoteType } from "../types";
+import { ChecklistItem, Note, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 
 interface Props {
@@ -20,6 +20,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     set({
       type,
       items: type === "checklist" && note.items.length === 0 ? [{ id: uid("item"), text: "", done: false }] : note.items,
+      schedule: type === "checklist" ? note.schedule ?? null : note.schedule ?? null,
     });
   };
 
@@ -35,6 +36,12 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   };
 
   const tagsValue = note.tags.join(", ");
+  const schedule = note.schedule ?? null;
+  const setSchedule = (patch: Partial<NonNullable<Note["schedule"]>> | null) => {
+    if (patch === null) return set({ schedule: null });
+    const base = schedule ?? { date: new Date().toISOString().slice(0, 10), repeat: "none" as RepeatRule };
+    set({ schedule: { ...base, ...patch } });
+  };
 
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onCancel()}>
@@ -93,6 +100,43 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
           <div className="field">
             <label htmlFor="tags">Tags</label>
             <input id="tags" type="text" value={tagsValue} onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="work, personal, ideas" />
+          </div>
+
+          <div className="field schedule-field">
+            <div className="inline" style={{ justifyContent: "space-between" }}>
+              <label>Schedule {note.type === "checklist" ? "(checklist)" : "(optional)"}</label>
+              {schedule ? (
+                <button className="ghost-btn" onClick={() => setSchedule(null)}>Clear</button>
+              ) : (
+                <button className="ghost-btn" onClick={() => setSchedule({ date: new Date().toISOString().slice(0, 10), repeat: "none" })}>Add schedule</button>
+              )}
+            </div>
+            {schedule && (
+              <div className="schedule-grid">
+                <div className="field">
+                  <label htmlFor="sched-date">Date</label>
+                  <input id="sched-date" type="date" value={schedule.date} onChange={(e) => setSchedule({ date: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label htmlFor="sched-time">Time</label>
+                  <input id="sched-time" type="time" value={schedule.time || ""} onChange={(e) => setSchedule({ time: e.target.value || undefined })} />
+                </div>
+                <div className="field">
+                  <label htmlFor="sched-repeat">Repeat</label>
+                  <select id="sched-repeat" value={schedule.repeat || "none"} onChange={(e) => setSchedule({ repeat: e.target.value as RepeatRule })}>
+                    <option value="none">No repeat</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekdays">Weekdays</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="sched-end">End date (optional)</label>
+                  <input id="sched-end" type="date" value={schedule.endDate || ""} onChange={(e) => setSchedule({ endDate: e.target.value || undefined })} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

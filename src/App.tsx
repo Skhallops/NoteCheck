@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import CalendarView from "./components/CalendarView";
 import Editor from "./components/Editor";
 import Settings from "./components/Settings";
 import { seedNotes } from "./data/seed";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
-import { AccentColor, Note, NoteType, TabId, ThemeMode, ViewMode } from "./types";
+import { AccentColor, Note, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 import { uid } from "./utils/id";
+import { formatSchedule } from "./utils/schedule";
 
 type Filter = "all" | "notes" | "checklists" | "pinned";
 
@@ -13,7 +15,7 @@ function formatDate(iso: string) {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function createNote(type: NoteType): Note {
+function createNote(type: NoteType, schedule?: Schedule | null): Note {
   const now = new Date().toISOString();
   return {
     id: uid("note"),
@@ -23,18 +25,48 @@ function createNote(type: NoteType): Note {
     items: type === "checklist" ? [{ id: uid("item"), text: "", done: false }] : [],
     tags: [],
     pinned: false,
+    schedule: schedule ?? null,
     createdAt: now,
     updatedAt: now,
   };
 }
 
+function migrateNote(n: any): Note {
+  return {
+    id: n.id || uid("note"),
+    title: n.title || "",
+    type: n.type === "checklist" ? "checklist" : "note",
+    content: n.content || "",
+    items: Array.isArray(n.items) ? n.items.map((i: any) => ({ id: i.id || uid("item"), text: i.text || "", done: !!i.done })) : [],
+    tags: Array.isArray(n.tags) ? n.tags.filter(Boolean) : [],
+    pinned: !!n.pinned,
+    schedule: n.schedule && n.schedule.date ? {
+      date: n.schedule.date,
+      time: n.schedule.time || undefined,
+      repeat: n.schedule.repeat || "none",
+      endDate: n.schedule.endDate || undefined,
+    } : null,
+    createdAt: n.createdAt || new Date().toISOString(),
+    updatedAt: n.updatedAt || new Date().toISOString(),
+  };
+}
+
 function normalize(note: Note): Note {
+  const schedule = note.schedule?.date
+    ? {
+        date: note.schedule.date,
+        time: note.schedule.time || undefined,
+        repeat: note.schedule.repeat || "none",
+        endDate: note.schedule.endDate || undefined,
+      }
+    : null;
   return {
     ...note,
     title: note.title.trim(),
     content: note.content.trim(),
     tags: note.tags.map((t) => t.trim()).filter(Boolean),
     items: note.items.map((i) => ({ ...i, text: i.text.trim() })).filter((i) => i.text.length > 0),
+    schedule,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -53,7 +85,15 @@ function preview(note: Note) {
 }
 
 export default function App() {
-  const [notes, setNotes] = useLocalStorageState<Note[]>("notes", seedNotes);
+  const [storedNotes, setStoredNotes] = useLocalStorageState<Note[]>("notes", seedNotes);
+  const notes = useMemo(() => storedNotes.map(migrateNote), [storedNotes]);
+  const setNotes: typeof setStoredNotes = (value) => {
+    setStoredNotes((prev) => {
+      const prevMigrated = prev.map(migrateNote);
+      const next = typeof value === "function" ? (value as any)(prevMigrated) : value;
+      return (next as Note[]).map(migrateNote);
+    });
+  };
   const [theme, setTheme] = useLocalStorageState<ThemeMode>("theme", () =>
     typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches
       ? "dark"
@@ -76,18 +116,15 @@ export default function App() {
     const q = query.toLowerCase().trim();
     return notes
       .filter((n) => {
-        if (tab === "tasks" && n.type !== "checklist") return false;
-        if (tab !== "tasks") {
-          if (filter === "notes" && n.type !== "note") return false;
-          if (filter === "checklists" && n.type !== "checklist") return false;
-          if (filter === "pinned" && !n.pinned) return false;
-        }
+        if (filter === "notes" && n.type !== "note") return false;
+        if (filter === "checklists" && n.type !== "checklist") return false;
+        if (filter === "pinned" && !n.pinned) return false;
         if (!q) return true;
-        const haystack = [n.title, n.content, n.tags.join(" "), n.items.map((i) => i.text).join(" ")].join(" ").toLowerCase();
+        const haystack = [n.title, n.content, n.tags.join(" "), n.items.map((i) => i.text).join(" "), n.schedule?.date || "", n.schedule?.repeat || ""].join(" ").toLowerCase();
         return haystack.includes(q);
       })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || +new Date(b.updatedAt) - +new Date(a.updatedAt));
-  }, [notes, tab, filter, query]);
+  }, [notes, filter, query]);
 
   const stats = useMemo(() => {
     const checklists = notes.filter((n) => n.type === "checklist");
@@ -99,13 +136,13 @@ export default function App() {
     };
   }, [notes]);
 
-  const openNew = (type: NoteType = "note") => {
-    setEditing(createNote(type));
+  const openNew = (type: NoteType = "note", schedule?: Schedule | null) => {
+    setEditing(createNote(type, schedule));
     setIsNew(true);
   };
 
   const openEdit = (note: Note) => {
-    setEditing({ ...note, items: note.items.map((i) => ({ ...i })), tags: [...note.tags] });
+    setEditing({ ...note, items: note.items.map((i) => ({ ...i })), tags: [...note.tags], schedule: note.schedule ? { ...note.schedule } : null });
     setIsNew(false);
   };
 
@@ -141,8 +178,13 @@ export default function App() {
     }));
   };
 
-  const activeTitle = tab === "home" ? "Your notes" : tab === "tasks" ? "Checklists" : tab === "search" ? "Search" : "Settings";
-  const activeSubtitle = tab === "home" ? "Capture ideas and organize what matters." : tab === "tasks" ? "Track tasks with clear, satisfying progress." : tab === "search" ? "Find notes, checklists, and tags instantly." : "Make the app feel like yours.";
+  const activeTitle = tab === "home" ? "Your notes" : tab === "calendar" ? "Calendar" : "Settings";
+  const activeSubtitle =
+    tab === "home"
+      ? "Capture ideas and organize what matters."
+      : tab === "calendar"
+        ? "Plan checklists by day and keep routines on track."
+        : "Make the app feel like yours.";
 
   return (
     <div className="app-shell">
@@ -153,15 +195,17 @@ export default function App() {
           <p className="subtitle">{activeSubtitle}</p>
         </div>
         <div className="topbar-actions">
-          <div className="segmented" aria-label="View mode">
-            <button className={viewMode === "grid" ? "active" : ""} onClick={() => setViewMode("grid")}>Grid</button>
-            <button className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")}>List</button>
-          </div>
-          <button className="primary-btn" onClick={() => openNew(tab === "tasks" ? "checklist" : "note")}>+ New</button>
+          {tab === "home" && (
+            <div className="segmented" aria-label="View mode">
+              <button className={viewMode === "grid" ? "active" : ""} onClick={() => setViewMode("grid")}>Grid</button>
+              <button className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")}>List</button>
+            </div>
+          )}
+          {tab !== "settings" && <button className="primary-btn" onClick={() => openNew("note")}>+ New</button>}
         </div>
       </header>
 
-      {tab !== "settings" && (
+      {tab === "home" && (
         <>
           <div className="stat-row">
             <div className="stat"><div className="value">{stats.notes}</div><div className="label">Total items</div></div>
@@ -172,17 +216,15 @@ export default function App() {
           <div className="toolbar">
             <div className="search-input" role="search">
               <span aria-hidden="true">⌕</span>
-              <input value={query} onChange={(e) => { setQuery(e.target.value); if (tab !== "search" && e.target.value) setTab("search"); }} placeholder="Search notes, tags, tasks..." aria-label="Search" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes, tags, tasks..." aria-label="Search" />
             </div>
-            {tab === "home" && (
-              <div className="chip-row" aria-label="Filters">
-                {(["all", "notes", "checklists", "pinned"] as Filter[]).map((f) => (
-                  <button key={f} className={`chip ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>
-                    {f[0].toUpperCase() + f.slice(1)}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="chip-row" aria-label="Filters">
+              {(["all", "notes", "checklists", "pinned"] as Filter[]).map((f) => (
+                <button key={f} className={`chip ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>
+                  {f[0].toUpperCase() + f.slice(1)}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -196,11 +238,17 @@ export default function App() {
           onAccent={setAccent}
           onViewMode={setViewMode}
         />
+      ) : tab === "calendar" ? (
+        <CalendarView
+          notes={notes}
+          onEdit={openEdit}
+          onAddForDate={(dateKey) => openNew("checklist", { date: dateKey, repeat: "none" })}
+        />
       ) : (
         <section className="section">
           <div className="section-header">
             <div>
-              <h2>{tab === "tasks" ? "All checklists" : tab === "search" ? "Results" : "Recent"}</h2>
+              <h2>Recent</h2>
               <p>{visibleNotes.length} item{visibleNotes.length !== 1 ? "s" : ""}</p>
             </div>
           </div>
@@ -212,13 +260,14 @@ export default function App() {
           ) : (
             <div className={`notes-grid ${viewMode === "list" ? "list" : ""}`}>
               {visibleNotes.map((note) => (
-                <article key={note.id} className="note-card" onClick={() => openEdit(note)}>
+                <article key={note.id} className={`note-card ${viewMode === "list" ? "list-card" : ""}`} onClick={() => openEdit(note)}>
                   <div className="note-card-header">
                     <div>
                       <h3>{note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note")}</h3>
                       <div className="note-meta">
                         <span className={`badge ${note.type === "checklist" ? "accent" : ""}`}>{note.type}</span>
                         <span>Updated {formatDate(note.updatedAt)}</span>
+                        {note.schedule?.date && <span className="badge">{formatSchedule(note.schedule)}</span>}
                       </div>
                     </div>
                     <button className="icon-btn" aria-label={note.pinned ? "Unpin" : "Pin"} onClick={(e) => { e.stopPropagation(); togglePin(note.id); }}>
@@ -250,8 +299,7 @@ export default function App() {
       <nav className="bottom-nav" aria-label="Primary">
         {([
           ["home", "⌂", "Home"],
-          ["tasks", "☑", "Tasks"],
-          ["search", "⌕", "Search"],
+          ["calendar", "▦", "Calendar"],
           ["settings", "⚙", "Settings"],
         ] as [TabId, string, string][]).map(([id, icon, label]) => (
           <button key={id} className={`tab-btn ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
@@ -260,7 +308,7 @@ export default function App() {
         ))}
       </nav>
 
-      {tab !== "settings" && <button className="fab" aria-label="Create" onClick={() => openNew(tab === "tasks" ? "checklist" : "note")}>+</button>}
+      {tab !== "settings" && <button className="fab" aria-label="Create" onClick={() => openNew("note")}>+</button>}
 
       {editing && (
         <Editor

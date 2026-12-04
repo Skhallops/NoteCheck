@@ -1,0 +1,140 @@
+import { useMemo, useState } from "react";
+import { Note } from "../types";
+import { addMonths, formatSchedule, isActiveChecklist, notesForDate, startOfMonth, toDateKey } from "../utils/schedule";
+
+interface Props {
+  notes: Note[];
+  onEdit: (note: Note) => void;
+  onAddForDate: (dateKey: string) => void;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+
+  const cells = useMemo(() => {
+    const first = startOfMonth(month);
+    const start = new Date(first);
+    start.setDate(first.getDate() - first.getDay());
+    return Array.from({ length: 42 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, [month]);
+
+  const selectedNotes = selectedDate ? notesForDate(notes, selectedDate, false) : [];
+  const activeSelected = selectedNotes.filter(isActiveChecklist);
+  const otherSelected = selectedNotes.filter((n) => !isActiveChecklist(n));
+
+  return (
+    <section className="section">
+      <div className="calendar panel">
+        <div className="calendar-header">
+          <div>
+            <p className="eyebrow">{month.getFullYear()}</p>
+            <h2>{month.toLocaleString(undefined, { month: "long" })}</h2>
+          </div>
+          <div className="inline">
+            <button className="ghost-btn" onClick={() => setMonth(startOfMonth(new Date()))}>Today</button>
+            <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month">‹</button>
+            <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Next month">›</button>
+          </div>
+        </div>
+
+        <div className="calendar-weekdays">
+          {WEEKDAYS.map((d) => <div key={d} className="calendar-weekday">{d}</div>)}
+        </div>
+
+        <div className="calendar-grid">
+          {cells.map((d) => {
+            const key = toDateKey(d);
+            const inMonth = d.getMonth() === month.getMonth();
+            const isToday = key === toDateKey(new Date());
+            const isSelected = key === selectedDate;
+            const dayItems = notesForDate(notes, key, true);
+            return (
+              <button
+                key={key}
+                className={`calendar-cell ${inMonth ? "" : "muted"} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
+                onClick={() => setSelectedDate(key)}
+              >
+                <div className="calendar-cell-top">
+                  <span className="calendar-day">{d.getDate()}</span>
+                  {dayItems.length > 0 && <span className="calendar-count">{dayItems.length}</span>}
+                </div>
+                <div className="calendar-items">
+                  {dayItems.slice(0, 2).map((n) => (
+                    <span key={n.id} className="calendar-item-pill">{n.title || "Untitled checklist"}</span>
+                  ))}
+                  {dayItems.length > 2 && <span className="calendar-more">+{dayItems.length - 2} more</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {selectedDate && (
+        <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setSelectedDate(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={`Schedule for ${selectedDate}`}>
+            <div className="modal-header">
+              <div>
+                <p className="eyebrow">Scheduled day</p>
+                <h2>{parseDisplayDate(selectedDate)}</h2>
+              </div>
+              <button className="icon-btn" onClick={() => setSelectedDate(null)} aria-label="Close">×</button>
+            </div>
+            <div className="modal-body">
+              <div className="inline" style={{ justifyContent: "space-between" }}>
+                <p className="subtitle" style={{ margin: 0 }}>Active and scheduled items for this day.</p>
+                <button className="primary-btn" onClick={() => onAddForDate(selectedDate)}>+ Add</button>
+              </div>
+
+              {selectedNotes.length === 0 ? (
+                <div className="empty"><strong>No items scheduled</strong><span>Add a note or checklist for this day.</span></div>
+              ) : (
+                <>
+                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={onEdit} />}
+                  {otherSelected.length > 0 && <DayGroup title="Other scheduled items" notes={otherSelected} onEdit={onEdit} />}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEdit: (n: Note) => void }) {
+  return (
+    <div className="day-group">
+      <h3>{title}</h3>
+      <div className="day-items">
+        {notes.map((n) => (
+          <div key={n.id} className="day-item">
+            <div>
+              <div className="inline" style={{ gap: 8 }}>
+                <strong>{n.title || (n.type === "checklist" ? "Untitled checklist" : "Untitled note")}</strong>
+                <span className={`badge ${n.type === "checklist" ? "accent" : ""}`}>{n.type}</span>
+              </div>
+              <div className="note-meta" style={{ marginTop: 4 }}>
+                <span>{formatSchedule(n.schedule)}</span>
+                {n.type === "checklist" && <span>{n.items.filter((i) => i.done).length}/{n.items.length} done</span>}
+              </div>
+            </div>
+            <button className="ghost-btn" onClick={() => onEdit(n)}>Edit</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function parseDisplayDate(key: string) {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
