@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NoteCheck</string>
+    <string name="title_activity_main">NoteCheck</string>
+    <string name="package_name">com.skhallops.notecheck</string>
+    <string name="custom_url_scheme">com.skhallops.notecheck</string>
+</resources>
