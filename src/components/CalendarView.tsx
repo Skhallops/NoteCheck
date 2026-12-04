@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Note } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, startOfMonth, toDateKey } from "../utils/schedule";
 
@@ -28,6 +28,13 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const selectedNotes = selectedDate ? notesForDate(notes, selectedDate, false) : [];
   const activeSelected = selectedNotes.filter(isActiveChecklist);
   const otherSelected = selectedNotes.filter((n) => !isActiveChecklist(n));
+
+  useEffect(() => {
+    if (!selectedDate) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedDate(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedDate]);
 
   return (
     <section className="section">
@@ -67,7 +74,9 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                 </div>
                 <div className="calendar-items">
                   {dayItems.slice(0, 2).map((n) => (
-                    <span key={n.id} className="calendar-item-pill">{n.title || "Untitled checklist"}</span>
+                    <span key={n.id} className={`calendar-item-pill ${n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}>
+                      {n.title || "Untitled checklist"}
+                    </span>
                   ))}
                   {dayItems.length > 2 && <span className="calendar-more">+{dayItems.length - 2} more</span>}
                 </div>

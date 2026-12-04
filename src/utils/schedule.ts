@@ -27,13 +27,19 @@ function dayDiff(a: Date, b: Date): number {
   return Math.floor((db - da) / ms);
 }
 
-export function occursOnDate(schedule: Schedule | null | undefined, dateKey: string): boolean {
-  if (!schedule?.date) return false;
-  if (schedule.endDate && dateKey > schedule.endDate) return false;
-  if (dateKey < schedule.date) return false;
-  if (dateKey === schedule.date) return true;
+function isValidDateKey(key: string | undefined): key is string {
+  return !!key && /^\d{4}-\d{2}-\d{2}$/.test(key);
+}
 
-  const start = parseDateKey(schedule.date);
+export function occursOnDate(schedule: Schedule | null | undefined, dateKey: string): boolean {
+  if (!schedule?.date || !isValidDateKey(schedule.date) || !isValidDateKey(dateKey)) return false;
+  const startDate = schedule.date;
+  const endDate = isValidDateKey(schedule.endDate) && schedule.endDate >= startDate ? schedule.endDate : undefined;
+  if (endDate && dateKey > endDate) return false;
+  if (dateKey < startDate) return false;
+  if (dateKey === startDate) return true;
+
+  const start = parseDateKey(startDate);
   const target = parseDateKey(dateKey);
   const diff = dayDiff(start, target);
   const repeat = schedule.repeat || "none";
@@ -43,8 +49,10 @@ export function occursOnDate(schedule: Schedule | null | undefined, dateKey: str
   if (repeat === "weekdays") return diff >= 0 && target.getDay() >= 1 && target.getDay() <= 5;
   if (repeat === "weekly") return diff >= 0 && diff % 7 === 0;
   if (repeat === "monthly") {
+    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    const expectedDay = Math.min(start.getDate(), lastDay);
     return (
-      target.getDate() === start.getDate() &&
+      target.getDate() === expectedDay &&
       (target.getFullYear() > start.getFullYear() ||
         (target.getFullYear() === start.getFullYear() && target.getMonth() >= start.getMonth()))
     );
@@ -53,7 +61,7 @@ export function occursOnDate(schedule: Schedule | null | undefined, dateKey: str
 }
 
 export function isActiveChecklist(note: Note): boolean {
-  return note.type === "checklist" && note.items.some((i) => !i.done);
+  return note.type === "checklist" && (note.items.length === 0 || note.items.some((i) => !i.done));
 }
 
 export function notesForDate(notes: Note[], dateKey: string, activeOnly = false): Note[] {

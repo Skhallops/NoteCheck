@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChecklistItem, Note, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 
@@ -40,8 +40,16 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const setSchedule = (patch: Partial<NonNullable<Note["schedule"]>> | null) => {
     if (patch === null) return set({ schedule: null });
     const base = schedule ?? { date: new Date().toISOString().slice(0, 10), repeat: "none" as RepeatRule };
-    set({ schedule: { ...base, ...patch } });
+    const next = { ...base, ...patch };
+    if (next.endDate && next.date && next.endDate < next.date) next.endDate = next.date;
+    set({ schedule: next });
   };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
 
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onCancel()}>
@@ -133,7 +141,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                 </div>
                 <div className="field">
                   <label htmlFor="sched-end">End date (optional)</label>
-                  <input id="sched-end" type="date" value={schedule.endDate || ""} onChange={(e) => setSchedule({ endDate: e.target.value || undefined })} />
+                  <input id="sched-end" type="date" min={schedule.date || undefined} value={schedule.endDate || ""} onChange={(e) => setSchedule({ endDate: e.target.value || undefined })} />
                 </div>
               </div>
             )}

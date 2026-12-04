@@ -31,7 +31,13 @@ function createNote(type: NoteType, schedule?: Schedule | null): Note {
   };
 }
 
+const REPEATS = new Set(["none", "daily", "weekdays", "weekly", "monthly"]);
+
 function migrateNote(n: any): Note {
+  const rawSchedule = n.schedule;
+  const date = typeof rawSchedule?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawSchedule.date) ? rawSchedule.date : "";
+  const repeat = REPEATS.has(rawSchedule?.repeat) ? rawSchedule.repeat : "none";
+  const endDate = typeof rawSchedule?.endDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawSchedule.endDate) && rawSchedule.endDate >= date ? rawSchedule.endDate : undefined;
   return {
     id: n.id || uid("note"),
     title: n.title || "",
@@ -40,25 +46,18 @@ function migrateNote(n: any): Note {
     items: Array.isArray(n.items) ? n.items.map((i: any) => ({ id: i.id || uid("item"), text: i.text || "", done: !!i.done })) : [],
     tags: Array.isArray(n.tags) ? n.tags.filter(Boolean) : [],
     pinned: !!n.pinned,
-    schedule: n.schedule && n.schedule.date ? {
-      date: n.schedule.date,
-      time: n.schedule.time || undefined,
-      repeat: n.schedule.repeat || "none",
-      endDate: n.schedule.endDate || undefined,
-    } : null,
+    schedule: date ? { date, time: rawSchedule?.time || undefined, repeat, endDate } : null,
     createdAt: n.createdAt || new Date().toISOString(),
     updatedAt: n.updatedAt || new Date().toISOString(),
   };
 }
 
 function normalize(note: Note): Note {
-  const schedule = note.schedule?.date
-    ? {
-        date: note.schedule.date,
-        time: note.schedule.time || undefined,
-        repeat: note.schedule.repeat || "none",
-        endDate: note.schedule.endDate || undefined,
-      }
+  const date = note.schedule?.date && /^\d{4}-\d{2}-\d{2}$/.test(note.schedule.date) ? note.schedule.date : "";
+  const repeat = note.schedule?.repeat && REPEATS.has(note.schedule.repeat) ? note.schedule.repeat : "none";
+  const endDate = note.schedule?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(note.schedule.endDate) && note.schedule.endDate >= date ? note.schedule.endDate : undefined;
+  const schedule = date
+    ? { date, time: note.schedule?.time || undefined, repeat, endDate }
     : null;
   return {
     ...note,
@@ -72,7 +71,7 @@ function normalize(note: Note): Note {
 }
 
 function isMeaningful(note: Note) {
-  return note.title || note.content || note.tags.length > 0 || note.items.length > 0;
+  return !!(note.title || note.content || note.tags.length > 0 || note.items.length > 0 || note.schedule?.date);
 }
 
 function preview(note: Note) {
