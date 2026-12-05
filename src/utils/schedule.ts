@@ -27,8 +27,16 @@ function dayDiff(a: Date, b: Date): number {
   return Math.floor((db - da) / ms);
 }
 
-function isValidDateKey(key: string | undefined): key is string {
-  return !!key && /^\d{4}-\d{2}-\d{2}$/.test(key);
+export function isValidDateKey(key: string | undefined): key is string {
+  if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+export function normalizeDays(days: unknown): number[] {
+  if (!Array.isArray(days)) return [];
+  return Array.from(new Set(days.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b);
 }
 
 export function occursOnDate(schedule: Schedule | null | undefined, dateKey: string): boolean {
@@ -48,6 +56,10 @@ export function occursOnDate(schedule: Schedule | null | undefined, dateKey: str
   if (repeat === "daily") return diff >= 0;
   if (repeat === "weekdays") return diff >= 0 && target.getDay() >= 1 && target.getDay() <= 5;
   if (repeat === "weekly") return diff >= 0 && diff % 7 === 0;
+  if (repeat === "custom") {
+    const days = normalizeDays(schedule.daysOfWeek);
+    return diff >= 0 && days.includes(target.getDay());
+  }
   if (repeat === "monthly") {
     const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
     const expectedDay = Math.min(start.getDate(), lastDay);
@@ -68,13 +80,24 @@ export function notesForDate(notes: Note[], dateKey: string, activeOnly = false)
   return notes.filter((n) => occursOnDate(n.schedule, dateKey) && (!activeOnly || isActiveChecklist(n)));
 }
 
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function formatCustomDays(days: number[]): string {
+  const d = normalizeDays(days);
+  if (d.length === 0) return "custom";
+  if (d.length === 7) return "daily";
+  const weekdays = [1, 2, 3, 4, 5];
+  const weekend = [0, 6];
+  if (weekdays.every((x) => d.includes(x)) && d.length === 5) return "weekdays";
+  if (weekend.every((x) => d.includes(x)) && d.length === 2) return "weekends";
+  return d.map((i) => DAY_LABELS[i]).join(", ");
+}
+
 export function formatSchedule(schedule?: Schedule | null): string {
   if (!schedule?.date) return "No schedule";
   const d = parseDateKey(schedule.date);
   const dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  const time = schedule.time ? ` ${schedule.time}` : "";
-  const rep = schedule.repeat && schedule.repeat !== "none" ? ` · ${schedule.repeat}` : "";
-  return `${dateLabel}${time}${rep}`;
+  const rep = schedule.repeat && schedule.repeat !== "none"
+    ? ` · ${schedule.repeat === "custom" ? formatCustomDays(schedule.daysOfWeek || []) : schedule.repeat}`
+    : "";
+  return `${dateLabel}${rep}`;
 }
-
-

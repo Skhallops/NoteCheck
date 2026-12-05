@@ -1,10 +1,10 @@
-export type NoteType = "note" | "checklist";
-export type RepeatRule = "none" | "daily" | "weekdays" | "weekly" | "monthly";
+﻿export type NoteType = "note" | "checklist";
+export type RepeatRule = "none" | "daily" | "weekdays" | "weekly" | "monthly" | "custom";
 
 export interface Schedule {
-  date: string; // YYYY-MM-DD
-  time?: string; // HH:mm
+  date: string; // YYYY-MM-DD (start date)
   repeat: RepeatRule;
+  daysOfWeek?: number[]; // 0=Sun..6=Sat, used when repeat === "custom"
   endDate?: string; // YYYY-MM-DD
 }
 

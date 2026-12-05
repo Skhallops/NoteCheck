@@ -7,7 +7,7 @@ import { seedNotes } from "./data/seed";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 import { AccentColor, Note, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 import { uid } from "./utils/id";
-import { formatSchedule, occursOnDate, toDateKey } from "./utils/schedule";
+import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, toDateKey } from "./utils/schedule";
 
 type Filter = "all" | "today" | "notes" | "checklists" | "pinned";
 type SortMode = "updated" | "created" | "title";
@@ -19,7 +19,7 @@ function formatDate(iso: string) {
 }
 
 function createNote(type: NoteType, schedule?: Schedule | null): Note {
-  const now = new Date().toISOString();
+  const now = new Date().toISOString(); // local midnight reset handled by schedule date (no time)
   return {
     id: uid("note"),
     title: "",
@@ -34,19 +34,25 @@ function createNote(type: NoteType, schedule?: Schedule | null): Note {
   };
 }
 
-const REPEATS = new Set(["none", "daily", "weekdays", "weekly", "monthly"]);
-function isDateKey(v: unknown): v is string {
-  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-}
+const REPEATS = new Set(["none", "daily", "weekdays", "weekly", "monthly", "custom"]);
 
 function migrateNote(n: any): Note {
   const src = n && typeof n === "object" ? n : {};
   const rawSchedule = src.schedule && typeof src.schedule === "object" ? src.schedule : null;
-  const date = isDateKey(rawSchedule?.date) ? rawSchedule.date : "";
+  const date = isValidDateKey(rawSchedule?.date) ? rawSchedule.date : "";
   const repeat = REPEATS.has(rawSchedule?.repeat) ? rawSchedule.repeat : "none";
-  const endDate = isDateKey(rawSchedule?.endDate) && rawSchedule.endDate >= date ? rawSchedule.endDate : undefined;
+  const endDate = isValidDateKey(rawSchedule?.endDate) && rawSchedule.endDate >= date ? rawSchedule.endDate : undefined;
+  const daysOfWeek = normalizeDays(rawSchedule?.daysOfWeek);
   const type: NoteType = src.type === "checklist" ? "checklist" : "note";
   const tags: string[] = Array.isArray(src.tags) ? Array.from(new Set(src.tags.map((t: any) => String(t || "").trim()).filter((t: string) => t.length > 0))) : [];
+  const schedule = date
+    ? {
+        date,
+        repeat,
+        ...(repeat === "custom" ? { daysOfWeek: daysOfWeek.length > 0 ? daysOfWeek : [new Date(date + "T00:00:00").getDay()] } : {}),
+        ...(endDate ? { endDate } : {}),
+      }
+    : null;
   return {
     id: typeof src.id === "string" && src.id ? src.id : uid("note"),
     title: typeof src.title === "string" ? src.title : "",
@@ -57,18 +63,24 @@ function migrateNote(n: any): Note {
       : [],
     tags,
     pinned: !!src.pinned,
-    schedule: date ? { date, time: typeof rawSchedule?.time === "string" && rawSchedule.time ? rawSchedule.time : undefined, repeat, endDate } : null,
+    schedule,
     createdAt: typeof src.createdAt === "string" ? src.createdAt : new Date().toISOString(),
     updatedAt: typeof src.updatedAt === "string" ? src.updatedAt : new Date().toISOString(),
   };
 }
 
 function normalize(note: Note): Note {
-  const date = isDateKey(note.schedule?.date) ? note.schedule!.date : "";
+  const date = isValidDateKey(note.schedule?.date) ? note.schedule!.date : "";
   const repeat = note.schedule?.repeat && REPEATS.has(note.schedule.repeat) ? note.schedule.repeat : "none";
-  const endDate = isDateKey(note.schedule?.endDate) && note.schedule!.endDate! >= date ? note.schedule!.endDate : undefined;
+  const endDate = isValidDateKey(note.schedule?.endDate) && note.schedule!.endDate! >= date ? note.schedule!.endDate : undefined;
+  const daysOfWeek = normalizeDays(note.schedule?.daysOfWeek);
   const schedule = date
-    ? { date, time: note.schedule?.time || undefined, repeat, endDate }
+    ? {
+        date,
+        repeat,
+        ...(repeat === "custom" ? { daysOfWeek: daysOfWeek.length > 0 ? daysOfWeek : [new Date(date + "T00:00:00").getDay()] } : {}),
+        ...(endDate ? { endDate } : {}),
+      }
     : null;
   return {
     ...note,
@@ -209,7 +221,7 @@ export default function App() {
     setNotes((prev) => {
       const src = prev.find((n) => n.id === id);
       if (!src) return prev;
-      const now = new Date().toISOString();
+      const now = new Date().toISOString(); // local midnight reset handled by schedule date (no time)
       const copy: Note = {
         ...src,
         id: uid("note"),
@@ -429,6 +441,11 @@ export default function App() {
                   role="button"
                   tabIndex={0}
                 >
+                  {viewMode === "list" && (
+                    <div className={`list-mark ${note.type === "checklist" ? "checklist" : ""}`} aria-hidden="true">
+                      <Icon name={note.type === "checklist" ? "checklist" : "note"} size={18} />
+                    </div>
+                  )}
                   <div className="note-card-header">
                     <div className="note-card-title">
                       <h3>
@@ -526,6 +543,9 @@ export default function App() {
     </div>
   );
 }
+
+
+
 
 
 

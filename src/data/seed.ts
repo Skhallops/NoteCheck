@@ -1,8 +1,7 @@
-import { Note } from "../types";
+﻿import { Note } from "../types";
 
 const now = Date.now();
-const iso = (offsetMinutes: number) =>
-  new Date(now - offsetMinutes * 60 * 1000).toISOString();
+const iso = (offsetMinutes: number) => new Date(now - offsetMinutes * 60 * 1000).toISOString();
 const ymd = (offsetDays: number) => {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -16,7 +15,7 @@ export const seedNotes: Note[] = [
     title: "Product ideas",
     type: "note",
     content:
-      "Keep capture fast and calm.\n\n• One-tap quick note\n• Swipe actions for organize\n• Accent color presets with contrast guardrails",
+      "Keep capture fast and calm.\n\n- One-tap quick note\n- Swipe actions for organize\n- Accent color presets with contrast guardrails",
     items: [],
     tags: ["work", "ideas"],
     pinned: true,
@@ -37,7 +36,7 @@ export const seedNotes: Note[] = [
     ],
     tags: ["personal"],
     pinned: true,
-    schedule: { date: ymd(0), time: "18:00", repeat: "weekly" },
+    schedule: { date: ymd(0), repeat: "weekly" },
     createdAt: iso(60 * 30),
     updatedAt: iso(90),
   },
@@ -66,7 +65,7 @@ export const seedNotes: Note[] = [
     ],
     tags: ["personal", "routine"],
     pinned: false,
-    schedule: { date: ymd(2), time: "09:00", repeat: "weekly" },
+    schedule: { date: ymd(2), repeat: "custom", daysOfWeek: [0, 6] },
     createdAt: iso(60 * 72),
     updatedAt: iso(60 * 20),
   },
@@ -81,7 +80,7 @@ export const seedNotes: Note[] = [
     ],
     tags: ["work", "routine"],
     pinned: false,
-    schedule: { date: ymd(0), time: "08:30", repeat: "weekdays" },
+    schedule: { date: ymd(0), repeat: "weekdays" },
     createdAt: iso(60 * 12),
     updatedAt: iso(60 * 2),
   },

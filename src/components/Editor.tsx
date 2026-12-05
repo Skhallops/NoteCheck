@@ -1,7 +1,8 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { ChecklistItem, Note, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
-import { toDateKey } from "../utils/schedule";
+import { normalizeDays, toDateKey } from "../utils/schedule";
 import Icon from "./Icon";
 
 interface Props {
@@ -13,13 +14,31 @@ interface Props {
   onDelete: () => void;
 }
 
+const DAY_OPTIONS: { value: number; label: string; long: string }[] = [
+  { value: 0, label: "S", long: "Sunday" },
+  { value: 1, label: "M", long: "Monday" },
+  { value: 2, label: "T", long: "Tuesday" },
+  { value: 3, label: "W", long: "Wednesday" },
+  { value: 4, label: "T", long: "Thursday" },
+  { value: 5, label: "F", long: "Friday" },
+  { value: 6, label: "S", long: "Saturday" },
+];
+
 export default function Editor({ note, isNew, onChange, onSave, onCancel, onDelete }: Props) {
   const [newItem, setNewItem] = useState("");
   const [tagsDraft, setTagsDraft] = useState(note.tags.join(", "));
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const pointerStartY = useRef(0);
+  const dragIdRef = useRef<string | null>(null);
+  const dragOverRef = useRef<string | null>(null);
+  const noteRef = useRef(note);
+  noteRef.current = note;
 
   useEffect(() => { setTagsDraft(note.tags.join(", ")); }, [note.id, isNew]);
 
-  const set = (patch: Partial<Note>) => onChange({ ...note, ...patch });
+  const set = (patch: Partial<Note>) => onChange({ ...noteRef.current, ...patch });
   const setType = (type: NoteType) => {
     if (type === note.type) return;
     set({
@@ -30,13 +49,13 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   };
 
   const updateItem = (id: string, patch: Partial<ChecklistItem>) => {
-    set({ items: note.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
+    set({ items: noteRef.current.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
   };
-  const removeItem = (id: string) => set({ items: note.items.filter((i) => i.id !== id) });
+  const removeItem = (id: string) => set({ items: noteRef.current.items.filter((i) => i.id !== id) });
   const addItem = () => {
     const text = newItem.trim();
     if (!text) return;
-    set({ items: [...note.items, { id: uid("item"), text, done: false }] });
+    set({ items: [...noteRef.current.items, { id: uid("item"), text, done: false }] });
     setNewItem("");
   };
 
@@ -49,10 +68,24 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const schedule = note.schedule ?? null;
   const setSchedule = (patch: Partial<NonNullable<Note["schedule"]>> | null) => {
     if (patch === null) return set({ schedule: null });
-    const base = schedule ?? { date: toDateKey(new Date()), repeat: "none" as RepeatRule };
-    const next = { ...base, ...patch };
+    const base = schedule ?? { date: toDateKey(new Date()), repeat: "none" as RepeatRule, daysOfWeek: [] as number[] };
+    const next = { ...base, ...patch } as NonNullable<Note["schedule"]>;
+    next.daysOfWeek = normalizeDays(next.daysOfWeek);
+    if (next.repeat === "custom" && next.daysOfWeek.length === 0) {
+      const d = next.date && /^\d{4}-\d{2}-\d{2}$/.test(next.date) ? new Date(next.date + "T00:00:00").getDay() : new Date().getDay();
+      next.daysOfWeek = [d];
+    }
+    if (next.repeat !== "custom") next.daysOfWeek = undefined;
     if (next.endDate && next.date && next.endDate < next.date) next.endDate = next.date;
     set({ schedule: next });
+  };
+
+  const toggleDay = (day: number) => {
+    if (!schedule) return;
+    const current = normalizeDays(schedule.daysOfWeek);
+    const has = current.includes(day);
+    const next = has ? current.filter((d) => d !== day) : [...current, day];
+    setSchedule({ repeat: "custom", daysOfWeek: next.length > 0 ? next : current });
   };
 
   useEffect(() => {
@@ -65,14 +98,16 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
+  useEffect(() => () => { if (longPressTimer.current) window.clearTimeout(longPressTimer.current); }, []);
+
   const confirmDelete = () => {
     if (window.confirm("Delete this item? This can't be undone.")) onDelete();
   };
 
   const doneCount = note.items.filter((i) => i.done).length;
   const allDone = note.items.length > 0 && doneCount === note.items.length;
-  const toggleAll = () => set({ items: note.items.map((i) => ({ ...i, done: !allDone })) });
-  const clearCompleted = () => set({ items: note.items.filter((i) => !i.done) });
+  const toggleAll = () => set({ items: noteRef.current.items.map((i) => ({ ...i, done: !allDone })) });
+  const clearCompleted = () => set({ items: noteRef.current.items.filter((i) => !i.done) });
 
   const handleSave = () => {
     const pendingTags = Array.from(new Set(tagsDraft.split(",").map((t) => t.trim()).filter(Boolean)));
@@ -82,6 +117,82 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     onChange(finalNote);
     setNewItem("");
     onSave(finalNote);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimer.current) { window.clearTimeout(longPressTimer.current); longPressTimer.current = null; }
+  };
+
+  const finishDrag = () => {
+    cancelLongPress();
+    const fromId = dragIdRef.current;
+    const toId = dragOverRef.current;
+    if (fromId && toId && fromId !== toId) {
+      const items = noteRef.current.items;
+      const from = items.findIndex((i) => i.id === fromId);
+      const to = items.findIndex((i) => i.id === toId);
+      if (from >= 0 && to >= 0) {
+        const next = [...items];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        onChange({ ...noteRef.current, items: next });
+      }
+    }
+    dragIdRef.current = null;
+    dragOverRef.current = null;
+    setDragId(null);
+    setDragOverId(null);
+  };
+
+  useEffect(() => {
+    if (!dragId) return;
+    const onMove = (e: PointerEvent) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-item-id]");
+      const overId = el?.dataset.itemId || null;
+      if (overId && overId !== dragOverRef.current) {
+        dragOverRef.current = overId;
+        setDragOverId(overId);
+      }
+    };
+    const onUp = () => finishDrag();
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragId]);
+
+  const startLongPress = (id: string, y: number) => {
+    pointerStartY.current = y;
+    if (longPressTimer.current) window.clearTimeout(longPressTimer.current);
+    longPressTimer.current = window.setTimeout(() => {
+      dragIdRef.current = id;
+      dragOverRef.current = id;
+      setDragId(id);
+      setDragOverId(id);
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, 320);
+  };
+
+  const onHandlePointerDown = (id: string, e: ReactPointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    startLongPress(id, e.clientY);
+  };
+  const onHandlePointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!dragIdRef.current) {
+      if (Math.abs(e.clientY - pointerStartY.current) > 8) cancelLongPress();
+      return;
+    }
+  };
+  const onHandlePointerEnd = () => {
+    if (dragIdRef.current) finishDrag();
+    else cancelLongPress();
   };
 
   return (
@@ -128,9 +239,22 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                   </div>
                 )}
               </div>
-              <div className="checklist-editor">
+              <div className={`checklist-editor ${dragId ? "is-sorting" : ""}`}>
                 {note.items.map((item, index) => (
-                  <div key={item.id} className={`check-item ${item.done ? "done" : ""}`}>
+                  <div
+                    key={item.id}
+                    data-item-id={item.id}
+                    className={`check-item ${item.done ? "done" : ""} ${dragId === item.id ? "dragging" : ""} ${dragOverId === item.id && dragId ? "drag-over" : ""}`}
+                  >
+                    <button type="button" className="drag-handle" aria-label={`Press and hold to reorder ${item.text || `item ${index + 1}`}`}
+                      onPointerDown={(e) => onHandlePointerDown(item.id, e)}
+                      onPointerMove={onHandlePointerMove}
+                      onPointerUp={onHandlePointerEnd}
+                      onPointerCancel={onHandlePointerEnd}
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
+                      <span className="drag-dots" aria-hidden="true" />
+                    </button>
                     <input type="checkbox" checked={item.done} onChange={(e) => updateItem(item.id, { done: e.target.checked })} aria-label={`Mark ${item.text || `item ${index + 1}`} done`} />
                     <input type="text" value={item.text} onChange={(e) => updateItem(item.id, { text: e.target.value })} placeholder="Item" aria-label={`Checklist item ${index + 1}`} />
                     <button className="icon-btn" type="button" onClick={() => removeItem(item.id)} aria-label="Remove item"><Icon name="close" size={16} /></button>
@@ -141,6 +265,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                   <button className="ghost-btn" type="button" onClick={addItem}><Icon name="plus" size={16} /><span>Add</span></button>
                 </div>
               </div>
+              <p className="field-hint">Tip: press and hold the handle to reorder items.</p>
             </div>
           )}
 
@@ -162,10 +287,42 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
             </div>
             {schedule && (
               <div className="schedule-grid">
-                <div className="field"><label htmlFor="sched-date">Date</label><input id="sched-date" type="date" value={schedule.date} onChange={(e) => setSchedule({ date: e.target.value })} /></div>
-                <div className="field"><label htmlFor="sched-time">Time</label><input id="sched-time" type="time" value={schedule.time || ""} onChange={(e) => setSchedule({ time: e.target.value || undefined })} /></div>
-                <div className="field"><label htmlFor="sched-repeat">Repeat</label><select id="sched-repeat" value={schedule.repeat || "none"} onChange={(e) => setSchedule({ repeat: e.target.value as RepeatRule })}><option value="none">No repeat</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
-                <div className="field"><label htmlFor="sched-end">End date (optional)</label><input id="sched-end" type="date" min={schedule.date || undefined} value={schedule.endDate || ""} onChange={(e) => setSchedule({ endDate: e.target.value || undefined })} /></div>
+                <p className="field-hint field-span-2" style={{ marginTop: 0 }}>Day-based schedule (starts at 12:00 AM).</p>
+                <div className="field">
+                  <label htmlFor="sched-date">Start date</label>
+                  <input id="sched-date" type="date" value={schedule.date} onChange={(e) => setSchedule({ date: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label htmlFor="sched-repeat">Repeat</label>
+                  <select id="sched-repeat" value={schedule.repeat || "none"} onChange={(e) => setSchedule({ repeat: e.target.value as RepeatRule })}>
+                    <option value="none">No repeat</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekdays">Weekdays (Mon–Fri)</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="custom">Custom days</option>
+                  </select>
+                </div>
+                {schedule.repeat === "custom" && (
+                  <div className="field field-span-2">
+                    <span className="field-label">Repeat on</span>
+                    <div className="day-picker" role="group" aria-label="Repeat on days">
+                      {DAY_OPTIONS.map((d) => {
+                        const active = normalizeDays(schedule.daysOfWeek).includes(d.value);
+                        return (
+                          <button key={d.value} type="button" className={`day-pill ${active ? "active" : ""}`} aria-pressed={active} aria-label={d.long} onClick={() => toggleDay(d.value)}>
+                            {d.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="field-hint">Choose the exact days to repeat.</p>
+                  </div>
+                )}
+                <div className="field field-span-2">
+                  <label htmlFor="sched-end">End date (optional)</label>
+                  <input id="sched-end" type="date" min={schedule.date || undefined} value={schedule.endDate || ""} onChange={(e) => setSchedule({ endDate: e.target.value || undefined })} />
+                </div>
               </div>
             )}
           </div>

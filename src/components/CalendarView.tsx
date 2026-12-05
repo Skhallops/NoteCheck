@@ -71,7 +71,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
             const inMonth = d.getMonth() === month.getMonth();
             const isToday = key === todayKey;
             const isSelected = key === selectedDate;
-            const dayItems = notesForDate(notes, key, false).filter((n) => n.type === "checklist");
+            const dayItems = notesForDate(notes, key, false);
             return (
               <button
                 key={key}
@@ -87,7 +87,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                 </div>
                 <div className="calendar-items">
                   {dayItems.slice(0, 2).map((n) => (
-                    <span key={n.id} className={`calendar-item-pill ${n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}>
+                    <span key={n.id} className={`calendar-item-pill ${n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}>
                       {n.title || "Untitled checklist"}
                     </span>
                   ))}
@@ -97,7 +97,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                   {dayItems.slice(0, 3).map((n) => (
                     <span
                       key={n.id}
-                      className={`dot ${n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}
+                      className={`dot ${n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}
                     />
                   ))}
                   {dayItems.length > 3 && <span className="dot-more">+</span>}
@@ -186,3 +186,5 @@ function parseDisplayDate(key: string) {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
+
+
