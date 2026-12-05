@@ -1,4 +1,4 @@
-import { Note, Schedule } from "../types";
+﻿import { Note, Schedule } from "../types";
 
 export function toDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -22,8 +22,8 @@ export function addMonths(d: Date, delta: number): Date {
 
 function dayDiff(a: Date, b: Date): number {
   const ms = 24 * 60 * 60 * 1000;
-  const da = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
-  const db = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+  const da = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const db = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
   return Math.floor((db - da) / ms);
 }
 
@@ -70,7 +70,11 @@ export function notesForDate(notes: Note[], dateKey: string, activeOnly = false)
 
 export function formatSchedule(schedule?: Schedule | null): string {
   if (!schedule?.date) return "No schedule";
-  const repeat = schedule.repeat && schedule.repeat !== "none" ? ` · ${schedule.repeat}` : "";
+  const d = parseDateKey(schedule.date);
+  const dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const time = schedule.time ? ` ${schedule.time}` : "";
-  return `${schedule.date}${time}${repeat}`;
+  const rep = schedule.repeat && schedule.repeat !== "none" ? ` · ${schedule.repeat}` : "";
+  return `${dateLabel}${time}${rep}`;
 }
+
+

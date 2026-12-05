@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+﻿import type { SVGProps } from "react";
 
 export type IconName =
   | "home"
@@ -14,7 +14,8 @@ export type IconName =
   | "chevron-left"
   | "chevron-right"
   | "check"
-  | "trash";
+  | "trash"
+  | "copy";
 
 interface Props extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: IconName;
@@ -129,6 +130,13 @@ export default function Icon({ name, size = 20, ...props }: Props) {
       return (
         <svg {...svg}>
           <path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 13h9.4l.8-13M10 11v6M14 11v6" />
+        </svg>
+      );
+    case "copy":
+      return (
+        <svg {...svg}>
+          <rect x="9" y="9" width="11" height="11" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
         </svg>
       );
     default:

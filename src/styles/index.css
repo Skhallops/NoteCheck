@@ -1621,3 +1621,27 @@ a { color: var(--accent-strong); }
   }
 }
 .notes-grid.list { grid-template-columns: minmax(0, 1fr); }
+
+/* --- QoL additions --- */
+.card-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.note-title-btn { cursor: inherit; }
+.toolbar-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.toolbar-row .chip-row { flex: 1; min-width: 0; }
+.sort-control { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--text-muted); font-size: 13px; font-weight: 650; }
+.sort-control select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); color: var(--text); font-size: 13px; }
+.save-banner { position: sticky; top: 8px; z-index: 35; margin-bottom: 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, var(--bg-elev)); color: var(--danger); font-size: 13px; font-weight: 650; }
+.notice-toast { position: fixed; left: 50%; bottom: calc(92px + var(--safe-bottom)); transform: translateX(-50%); z-index: 45; padding: 10px 14px; border-radius: 12px; background: #1a2430; color: #fff; font-size: 13px; font-weight: 650; box-shadow: var(--shadow); max-width: min(90vw, 420px); text-align: center; }
+[data-theme="dark"] .notice-toast { background: #edf3fa; color: #0e1319; }
+.checklist-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.checklist-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.checklist-progress { color: var(--text-muted); font-size: 12px; font-weight: 700; margin-right: 4px; }
+.data-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.setting-meta { margin: 10px 0 0; color: var(--text-muted); font-size: 12px; }
+.note-card[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .toolbar-row { flex-direction: column; align-items: stretch; }
+  .sort-control { justify-content: space-between; }
+  .sort-control select { flex: 1; }
+}

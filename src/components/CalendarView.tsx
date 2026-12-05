@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Note } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, startOfMonth, toDateKey } from "../utils/schedule";
 import Icon from "./Icon";
@@ -33,7 +33,11 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
 
   useEffect(() => {
     if (!selectedDate) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedDate(null); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector(".editor-modal")) return;
+      setSelectedDate(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedDate]);
@@ -67,7 +71,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
             const inMonth = d.getMonth() === month.getMonth();
             const isToday = key === todayKey;
             const isSelected = key === selectedDate;
-            const dayItems = notesForDate(notes, key, true);
+            const dayItems = notesForDate(notes, key, false).filter((n) => n.type === "checklist");
             return (
               <button
                 key={key}
@@ -118,8 +122,8 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
             </div>
             <div className="modal-body day-popup-body">
               <div className="day-popup-head">
-                <p className="page-subtitle">Active and scheduled items for this day.</p>
-                <button className="primary-btn" onClick={() => onAddForDate(selectedDate)}>
+                <p className="page-subtitle">Scheduled items for this day.</p>
+                <button className="primary-btn" onClick={() => { onAddForDate(selectedDate); setSelectedDate(null); }}>
                   <Icon name="plus" size={16} />
                   <span>Add</span>
                 </button>
@@ -132,8 +136,8 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                 </div>
               ) : (
                 <>
-                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={onEdit} />}
-                  {otherSelected.length > 0 && <DayGroup title="Other scheduled items" notes={otherSelected} onEdit={onEdit} />}
+                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={(n) => { onEdit(n); setSelectedDate(null); }} />}
+                  {otherSelected.length > 0 && <DayGroup title="Other scheduled items" notes={otherSelected} onEdit={(n) => { onEdit(n); setSelectedDate(null); }} />}
                 </>
               )}
             </div>
