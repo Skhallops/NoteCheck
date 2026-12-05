@@ -711,15 +711,21 @@ a { color: var(--accent-strong); }
 
 /* Checklist inside a card */
 .checklist-editor { display: grid; gap: 8px; }
-.card-checklist { gap: 0; }
+.card-checklist { gap: 2px; }
+.card-checklist .check-item { min-height: 36px; padding: 0; }
 
 .check-item {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 34px 38px minmax(0, 1fr) 40px;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 44px;
   padding: 0;
+}
+.card-check.check-item,
+.checklist-editor .card-check.check-item {
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
 }
 
 .check-item input[type="checkbox"] {
@@ -749,6 +755,7 @@ a { color: var(--accent-strong); }
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 8px;
 }
+.card-check.check-item { grid-template-columns: 30px minmax(0, 1fr); }
 
 .card-check input[type="checkbox"] { width: 21px; height: 21px; }
 
@@ -766,10 +773,11 @@ a { color: var(--accent-strong); }
   text-decoration: line-through;
 }
 
-.add-item-row { display: flex; gap: 8px; }
+.add-item-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.add-item-row .ghost-btn { flex: none; min-height: 48px; }
 
 .add-item-row input {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   min-height: 48px;
   padding: 0 14px;
@@ -959,15 +967,17 @@ a { color: var(--accent-strong); }
   padding: 12px 16px calc(12px + var(--safe-bottom));
   border-top: 1px solid var(--border);
   background: var(--bg-elev);
+  flex-wrap: wrap;
 }
 
 .footer-delete { flex: none; }
 
 .footer-actions {
   display: flex;
-  flex: 1;
+  flex: 1 1 180px;
   justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .footer-actions .ghost-btn,
@@ -980,6 +990,8 @@ a { color: var(--accent-strong); }
   gap: 10px;
   flex-wrap: wrap;
 }
+.editor-toolbar .segmented { flex: 1 1 170px; }
+.editor-toolbar .pin-toggle { flex: none; }
 
 .pin-toggle {
   min-height: 44px;
@@ -1621,7 +1633,7 @@ a { color: var(--accent-strong); }
 
 
 /* --- QoL additions --- */
-.card-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.card-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; flex-wrap: nowrap; }
 .note-title-btn { cursor: inherit; }
 .toolbar-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .toolbar-row .chip-row { flex: 1; min-width: 0; }
@@ -1678,7 +1690,6 @@ img, svg, video { max-width: 100%; }
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "mark main actions"
-    "mark meta actions"
     "mark preview actions";
   align-items: start;
   gap: 4px 12px;
@@ -1703,7 +1714,7 @@ img, svg, video { max-width: 100%; }
 .notes-grid.list .note-card .note-card-header { display: contents; }
 .notes-grid.list .note-card .note-card-title { grid-area: main; min-width: 0; }
 .notes-grid.list .note-card .note-card-title h3 { font-size: 15px; line-height: 1.3; }
-.notes-grid.list .note-card .note-meta { grid-area: meta; margin-top: 2px; gap: 6px 10px; }
+.notes-grid.list .note-card .note-meta { margin-top: 4px; gap: 4px 8px; flex-wrap: wrap; }
 .notes-grid.list .note-card .card-actions { grid-area: actions; align-self: center; }
 .notes-grid.list .note-card .note-preview {
   grid-area: preview;
@@ -1751,9 +1762,9 @@ img, svg, video { max-width: 100%; }
 /* checklist drag/sort */
 .check-item { position: relative; }
 .drag-handle {
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 40px;
+  min-width: 40px;
+  height: 44px;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
@@ -1764,6 +1775,7 @@ img, svg, video { max-width: 100%; }
   cursor: grab;
   touch-action: none;
   padding: 0;
+  margin-left: -2px;
 }
 .drag-handle:active { cursor: grabbing; }
 .drag-dots {
@@ -1787,6 +1799,7 @@ img, svg, video { max-width: 100%; }
 .calendar-item-pill { max-width: 100%; }
 .modal { max-width: min(100%, 760px); }
 .modal-body { overflow-x: hidden; }
+.modal-footer .danger-btn, .modal-footer .primary-btn, .modal-footer .ghost-btn { white-space: nowrap; }
 
 @media (max-width: 720px) {
   .schedule-grid { grid-template-columns: 1fr; }
@@ -1810,13 +1823,13 @@ img, svg, video { max-width: 100%; }
   .toolbar-row { gap: 8px; }
   .sort-control { width: 100%; }
   .notes-grid.list .note-card .card-actions { gap: 0; }
+  .notes-grid.list .note-card .note-meta { margin-top: 2px; }
 }
 @media (max-width: 340px) {
   .notes-grid.list .note-card {
     grid-template-columns: auto minmax(0,1fr);
     grid-template-areas:
       "mark main"
-      "mark meta"
       "mark preview"
       "mark actions";
   }
@@ -1825,8 +1838,14 @@ img, svg, video { max-width: 100%; }
 
 
 /* calendar adaptiveness + small-screen safety */
-.calendar { overflow-x: auto; }
-.calendar-header, .calendar-weekdays, .calendar-grid { min-width: min(280px, 100%); }
+.calendar {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-sm);
+}
+.calendar-header, .calendar-weekdays, .calendar-grid { min-width: 0; }
 @media (max-width: 380px) {
   .calendar-weekdays, .calendar-grid { gap: 4px; }
   .calendar-cell { padding: 6px 4px; min-height: 56px; }
@@ -1844,3 +1863,11 @@ img, svg, video { max-width: 100%; }
   .calendar-weekday { font-size: 10px; }
   .day-picker { gap: 4px; }
 }
+
+
+
+
+
+
+
+
