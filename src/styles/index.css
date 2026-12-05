@@ -185,11 +185,13 @@ a { color: var(--accent-strong); }
    App shell + header
    ------------------------------------------------------------------ */
 .app-shell {
-  max-width: var(--max-width);
+  width: min(100%, var(--max-width));
+  max-width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(12px + var(--safe-top)) 16px calc(148px + var(--safe-bottom));
+  padding: calc(12px + var(--safe-top)) clamp(10px, 3.5vw, 20px) calc(148px + var(--safe-bottom));
+  overflow-x: clip;
 }
 
 .app-header {
@@ -202,8 +204,9 @@ a { color: var(--accent-strong); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   min-height: 48px;
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -228,23 +231,28 @@ a { color: var(--accent-strong); }
   box-shadow: 0 5px 14px color-mix(in srgb, var(--accent-fill) 32%, transparent);
 }
 
-.brand-name { white-space: nowrap; }
+.brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(48vw, 220px); }
 
 .header-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .page-head { min-width: 0; }
 
 .page-title {
   margin: 0;
-  font-size: clamp(26px, 6.4vw, 36px);
+  font-size: clamp(22px, 7vw, 36px);
   line-height: 1.12;
   letter-spacing: -0.025em;
   font-weight: 760;
+  overflow-wrap: anywhere;
 }
 
 .page-subtitle,
@@ -561,6 +569,7 @@ a { color: var(--accent-strong); }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 .note-card {
@@ -628,9 +637,8 @@ a { color: var(--accent-strong); }
   font-size: 10.5px;
   font-weight: 750;
   letter-spacing: 0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .badge.accent {
@@ -716,11 +724,12 @@ a { color: var(--accent-strong); }
 
 .check-item {
   display: grid;
-  grid-template-columns: 34px 38px minmax(0, 1fr) 40px;
+  grid-template-columns: 30px 30px minmax(0, 1fr) 34px;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-height: 44px;
   padding: 0;
+  min-width: 0;
 }
 .card-check.check-item,
 .checklist-editor .card-check.check-item {
@@ -739,7 +748,7 @@ a { color: var(--accent-strong); }
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
@@ -896,8 +905,8 @@ a { color: var(--accent-strong); }
 }
 
 .modal {
-  width: 100%;
-  max-height: 92vh;
+  width: min(100%, 760px);
+  max-width: 100%;
   max-height: 92dvh;
   display: flex;
   flex-direction: column;
@@ -981,7 +990,7 @@ a { color: var(--accent-strong); }
 }
 
 .footer-actions .ghost-btn,
-.footer-actions .primary-btn { min-width: 72px; }
+.footer-actions .primary-btn { min-width: 0; }
 
 .editor-toolbar {
   display: flex;
@@ -1167,11 +1176,14 @@ a { color: var(--accent-strong); }
 .calendar {
   padding: 6px 4px 10px;
   border-radius: var(--radius);
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .calendar-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
@@ -1179,14 +1191,14 @@ a { color: var(--accent-strong); }
   margin-bottom: 10px;
 }
 
-.calendar-title { min-width: 0; }
+.calendar-title { min-width: 0; flex: 1 1 160px; }
 
 .calendar-header h2 {
   margin: 0;
-  font-size: clamp(22px, 6.2vw, 30px);
-  line-height: 1.05;
+  font-size: clamp(20px, 6vw, 30px);
+  line-height: 1.1;
   letter-spacing: -0.025em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .calendar-header .eyebrow { margin-bottom: 1px; }
@@ -1195,10 +1207,13 @@ a { color: var(--accent-strong); }
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
-.calendar-nav .icon-btn { width: 44px; height: 44px; }
+.calendar-nav .icon-btn { width: 44px; height: 44px; flex: none; }
+.calendar-nav .today-btn { min-width: 0; }
 
 .today-btn {
   min-height: 44px;
@@ -1214,6 +1229,8 @@ a { color: var(--accent-strong); }
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
   margin-bottom: 4px;
+  width: 100%;
+  min-width: 0;
 }
 
 .calendar-weekday {
@@ -1230,6 +1247,8 @@ a { color: var(--accent-strong); }
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
+  width: 100%;
+  min-width: 0;
 }
 
 .calendar-cell {
@@ -1322,8 +1341,9 @@ a { color: var(--accent-strong); }
 
 .day-popup-head .page-subtitle {
   margin: 0;
-  flex: 1;
-  min-width: 180px;
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .day-group { display: grid; gap: 8px; }
@@ -1341,13 +1361,14 @@ a { color: var(--accent-strong); }
 
 .day-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   padding: 11px 12px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--bg);
+  flex-wrap: wrap;
 }
 
 .day-item-main {
@@ -1667,16 +1688,17 @@ a { color: var(--accent-strong); }
 }
 
 /* safer adaptive defaults */
-html, body, #root { min-width: 0; }
+html, body, #root { min-width: 0; max-width: 100%; overflow-x: hidden; }
 body { overflow-x: hidden; }
-.app-shell { width: min(100%, var(--max-width)); }
+.app-shell { width: min(100%, var(--max-width)); max-width: 100%; overflow-x: clip; }
 img, svg, video { max-width: 100%; }
 
 .notes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 14px;
   align-items: stretch;
+  min-width: 0;
 }
 
 /* REAL LIST VIEW */
@@ -1762,8 +1784,8 @@ img, svg, video { max-width: 100%; }
 /* checklist drag/sort */
 .check-item { position: relative; }
 .drag-handle {
-  width: 40px;
-  min-width: 40px;
+  width: 34px;
+  min-width: 34px;
   height: 44px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -1789,7 +1811,8 @@ img, svg, video { max-width: 100%; }
 .checklist-editor.is-sorting { user-select: none; }
 
 /* make controls adapt on narrow screens */
-.toolbar-row { flex-wrap: wrap; }
+.toolbar-row { flex-wrap: wrap; min-width: 0; }
+.toolbar-row > * { min-width: 0; max-width: 100%; }
 .search-input { min-width: 0; }
 .search-input input { min-width: 0; width: 100%; }
 .filter-row, .chip-row { min-width: 0; }
@@ -1799,7 +1822,7 @@ img, svg, video { max-width: 100%; }
 .calendar-item-pill { max-width: 100%; }
 .modal { max-width: min(100%, 760px); }
 .modal-body { overflow-x: hidden; }
-.modal-footer .danger-btn, .modal-footer .primary-btn, .modal-footer .ghost-btn { white-space: nowrap; }
+.modal-footer .danger-btn, .modal-footer .primary-btn, .modal-footer .ghost-btn { white-space: nowrap; max-width: 100%; }
 
 @media (max-width: 720px) {
   .schedule-grid { grid-template-columns: 1fr; }
@@ -1807,7 +1830,8 @@ img, svg, video { max-width: 100%; }
 }
 @media (max-width: 520px) {
   .app-shell { padding-left: 12px; padding-right: 12px; }
-  .notes-grid.list .note-card { grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; padding: 10px; }
+  .notes-grid.list .note-card { grid-template-columns: auto minmax(0,1fr); grid-template-areas: "mark main" "preview preview" "actions actions"; gap: 6px 10px; padding: 10px; }
+  .notes-grid.list .note-card .card-actions { justify-self: end; }
   .notes-grid.list .note-card .list-mark { width: 36px; height: 36px; }
   .day-picker { gap: 6px; }
   .day-pill { min-height: 42px; font-size: 12px; }
@@ -1844,8 +1868,10 @@ img, svg, video { max-width: 100%; }
   border-radius: var(--radius);
   background: var(--bg-elev);
   box-shadow: var(--shadow-sm);
+  width: 100%;
+  max-width: 100%;
 }
-.calendar-header, .calendar-weekdays, .calendar-grid { min-width: 0; }
+.calendar-header, .calendar-weekdays, .calendar-grid { min-width: 0; width: 100%; }
 @media (max-width: 380px) {
   .calendar-weekdays, .calendar-grid { gap: 4px; }
   .calendar-cell { padding: 6px 4px; min-height: 56px; }
@@ -1871,3 +1897,38 @@ img, svg, video { max-width: 100%; }
 
 
 
+
+
+/* dynamic overflow guards */
+.app-shell, .content, .section, .notes-grid, .note-card, .note-card-title, .modal, .modal-body, .calendar, .day-popup-body, .toolbar-row, .filter-row, .chip-row, .header-actions { min-width: 0; max-width: 100%; }
+.note-card h3, .page-subtitle, .meta-text, .day-item-title strong, .note-preview, .calendar-title h2 { overflow-wrap: anywhere; word-break: break-word; }
+.calendar-weekday, .month-label, .today-btn, .chip, .ghost-btn, .primary-btn { max-width: 100%; }
+.note-card-footer, .checklist-head, .schedule-head, .settings-head, .modal-header, .day-popup-head { flex-wrap: wrap; }
+.bottom-nav { width: min(calc(100% - 20px), 420px); max-width: calc(100vw - 20px); }
+.search-input { width: 100%; max-width: 100%; }
+.search-input input { width: 100%; min-width: 0; }
+
+@media (max-width: 430px) {
+  .stat-row { grid-template-columns: 1fr; }
+  .stat + .stat::before { top: 0; left: 12px; right: 12px; bottom: auto; width: auto; height: 1px; }
+  .notes-grid.list .note-card { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "mark main" "preview preview" "actions actions"; gap: 6px 10px; }
+  .notes-grid.list .note-card .card-actions { justify-self: end; align-self: center; }
+  .editor-toolbar .segmented, .editor-toolbar .pin-toggle { width: 100%; }
+  .editor-toolbar .pin-toggle { justify-content: center; }
+  .calendar-cell { min-height: 46px; padding: 2px 0; }
+  .day-num { width: 28px; height: 28px; font-size: 13px; }
+  .modal-header, .modal-body, .modal-footer { padding-left: 14px; padding-right: 14px; }
+  .footer-actions { width: 100%; }
+  .footer-actions > * { flex: 1 1 0; }
+}
+@media (max-width: 360px) {
+  .app-shell { padding-left: 10px; padding-right: 10px; }
+  .modal-footer .danger-btn, .modal-footer .primary-btn, .modal-footer .ghost-btn { white-space: normal; }
+  .check-item { grid-template-columns: 28px 28px minmax(0, 1fr) 32px; gap: 2px; }
+  .drag-handle { width: 32px; min-width: 32px; }
+  .check-item input[type="checkbox"] { width: 20px; height: 20px; }
+  .filter-row .chip { padding-inline: 12px; font-size: 13px; }
+  .calendar-weekday { font-size: 9px; }
+  .day-popup-head .primary-btn { width: 100%; justify-content: center; }
+  .brand-mark { width: 28px; height: 28px; }
+}
