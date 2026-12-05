@@ -341,3 +341,4 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     </div>
   );
 }
+
