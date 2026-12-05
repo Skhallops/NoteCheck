@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import CalendarView from "./components/CalendarView";
 import Editor from "./components/Editor";
+import Icon, { type IconName } from "./components/Icon";
 import Settings from "./components/Settings";
 import { seedNotes } from "./data/seed";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
@@ -77,7 +78,7 @@ function isMeaningful(note: Note) {
 function preview(note: Note) {
   if (note.type === "checklist") {
     const done = note.items.filter((i) => i.done).length;
-    const remaining = note.items.filter((i) => !i.done).slice(0, 3).map((i) => `• ${i.text}`);
+    const remaining = note.items.filter((i) => !i.done).slice(0, 3).map((i) => `- ${i.text}`);
     return [done + "/" + note.items.length + " completed", ...remaining].filter(Boolean).join("\n");
   }
   return note.content || "No content yet";
@@ -109,6 +110,9 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-accent", accent);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#0e1319" : "#f5f7fa");
   }, [theme, accent]);
 
   const visibleNotes = useMemo(() => {
@@ -187,26 +191,52 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">NoteCheck</p>
-          <h1>{activeTitle}</h1>
-          <p className="subtitle">{activeSubtitle}</p>
+      <header className="app-header">
+        <div className="brand-row">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true"><Icon name="check" size={16} /></span>
+            <span className="brand-name">NoteCheck</span>
+          </div>
+          <div className="header-actions">
+            {tab === "home" && (
+              <div className="segmented view-toggle" role="group" aria-label="View mode">
+                <button
+                  className={viewMode === "grid" ? "active" : ""}
+                  aria-pressed={viewMode === "grid"}
+                  aria-label="Grid view"
+                  onClick={() => setViewMode("grid")}
+                >
+                  <Icon name="grid" size={18} />
+                  <span className="seg-label">Grid</span>
+                </button>
+                <button
+                  className={viewMode === "list" ? "active" : ""}
+                  aria-pressed={viewMode === "list"}
+                  aria-label="List view"
+                  onClick={() => setViewMode("list")}
+                >
+                  <Icon name="list" size={18} />
+                  <span className="seg-label">List</span>
+                </button>
+              </div>
+            )}
+            {tab !== "settings" && (
+              <button className="primary-btn new-btn" onClick={() => openNew("note")}>
+                <Icon name="plus" size={18} />
+                <span>New</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="topbar-actions">
-          {tab === "home" && (
-            <div className="segmented" aria-label="View mode">
-              <button className={viewMode === "grid" ? "active" : ""} onClick={() => setViewMode("grid")}>Grid</button>
-              <button className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")}>List</button>
-            </div>
-          )}
-          {tab !== "settings" && <button className="primary-btn" onClick={() => openNew("note")}>+ New</button>}
+        <div className="page-head">
+          <h1 className="page-title">{activeTitle}</h1>
+          <p className="page-subtitle">{activeSubtitle}</p>
         </div>
       </header>
 
       {tab === "home" && (
         <>
-          <div className="stat-row">
+          <div className="stat-row" role="group" aria-label="Overview">
             <div className="stat"><div className="value">{stats.notes}</div><div className="label">Total items</div></div>
             <div className="stat"><div className="value">{stats.pinned}</div><div className="label">Pinned</div></div>
             <div className="stat"><div className="value">{stats.done}</div><div className="label">Tasks done</div></div>
@@ -214,12 +244,27 @@ export default function App() {
 
           <div className="toolbar">
             <div className="search-input" role="search">
-              <span aria-hidden="true">⌕</span>
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes, tags, tasks..." aria-label="Search" />
+              <Icon name="search" size={18} />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search notes, tags, tasks..."
+                aria-label="Search notes"
+              />
+              {query && (
+                <button className="search-clear" onClick={() => setQuery("")} aria-label="Clear search">
+                  <Icon name="close" size={16} />
+                </button>
+              )}
             </div>
-            <div className="chip-row" aria-label="Filters">
+            <div className="chip-row" role="group" aria-label="Filter notes">
               {(["all", "notes", "checklists", "pinned"] as Filter[]).map((f) => (
-                <button key={f} className={`chip ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>
+                <button
+                  key={f}
+                  className={`chip ${filter === f ? "active" : ""}`}
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                >
                   {f[0].toUpperCase() + f.slice(1)}
                 </button>
               ))}
@@ -244,10 +289,10 @@ export default function App() {
           onAddForDate={(dateKey) => openNew("checklist", { date: dateKey, repeat: "none" })}
         />
       ) : (
-        <section className="section">
+        <section className="section" aria-labelledby="recent-title">
           <div className="section-header">
             <div>
-              <h2>Recent</h2>
+              <h2 id="recent-title">Recent</h2>
               <p>{visibleNotes.length} item{visibleNotes.length !== 1 ? "s" : ""}</p>
             </div>
           </div>
@@ -261,32 +306,49 @@ export default function App() {
               {visibleNotes.map((note) => (
                 <article key={note.id} className={`note-card ${viewMode === "list" ? "list-card" : ""}`} onClick={() => openEdit(note)}>
                   <div className="note-card-header">
-                    <div>
-                      <h3>{note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note")}</h3>
+                    <div className="note-card-title">
+                      <h3>
+                        <button
+                          className="note-title-btn"
+                          onClick={(e) => { e.stopPropagation(); openEdit(note); }}
+                        >
+                          {note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note")}
+                        </button>
+                      </h3>
                       <div className="note-meta">
                         <span className={`badge ${note.type === "checklist" ? "accent" : ""}`}>{note.type}</span>
                         <span>Updated {formatDate(note.updatedAt)}</span>
                         {note.schedule?.date && <span className="badge">{formatSchedule(note.schedule)}</span>}
                       </div>
                     </div>
-                    <button className="icon-btn" aria-label={note.pinned ? "Unpin" : "Pin"} onClick={(e) => { e.stopPropagation(); togglePin(note.id); }}>
-                      {note.pinned ? "★" : "☆"}
+                    <button
+                      className={`pin-btn ${note.pinned ? "is-pinned" : ""}`}
+                      aria-label={note.pinned ? "Unpin item" : "Pin item"}
+                      aria-pressed={note.pinned}
+                      onClick={(e) => { e.stopPropagation(); togglePin(note.id); }}
+                    >
+                      <Icon name={note.pinned ? "star-filled" : "star"} size={20} />
                     </button>
                   </div>
                   <p className="note-preview">{preview(note)}</p>
                   {note.type === "checklist" && note.items.length > 0 && (
-                    <div className="checklist-editor" onClick={(e) => e.stopPropagation()}>
+                    <div className="checklist-editor card-checklist" onClick={(e) => e.stopPropagation()}>
                       {note.items.slice(0, 3).map((item) => (
-                        <label key={item.id} className={`check-item ${item.done ? "done" : ""}`} style={{ gridTemplateColumns: "28px 1fr", padding: 0 }}>
-                          <input type="checkbox" checked={item.done} onChange={() => toggleChecklistItem(note.id, item.id)} />
-                          <span style={{ fontSize: 14, color: item.done ? "var(--text-muted)" : "inherit", textDecoration: item.done ? "line-through" : "none" }}>{item.text}</span>
+                        <label key={item.id} className={`check-item card-check ${item.done ? "done" : ""}`}>
+                          <input
+                            type="checkbox"
+                            checked={item.done}
+                            onChange={() => toggleChecklistItem(note.id, item.id)}
+                            aria-label={`Toggle ${item.text || "item"}`}
+                          />
+                          <span className="card-check-text">{item.text}</span>
                         </label>
                       ))}
                     </div>
                   )}
                   <div className="note-card-footer">
                     <div className="tags">{note.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
-                    {note.pinned && <span className="pin">Pinned</span>}
+                    {note.pinned && <span className="pin"><Icon name="star-filled" size={12} /> Pinned</span>}
                   </div>
                 </article>
               ))}
@@ -295,19 +357,29 @@ export default function App() {
         </section>
       )}
 
-      <nav className="bottom-nav" aria-label="Primary">
+      <nav className="bottom-nav" aria-label="Primary navigation">
         {([
-          ["home", "⌂", "Home"],
-          ["calendar", "▦", "Calendar"],
-          ["settings", "⚙", "Settings"],
-        ] as [TabId, string, string][]).map(([id, icon, label]) => (
-          <button key={id} className={`tab-btn ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
-            <span aria-hidden="true">{icon}</span>{label}
+          ["home", "home", "Home"],
+          ["calendar", "calendar", "Calendar"],
+          ["settings", "settings", "Settings"],
+        ] as [TabId, IconName, string][]).map(([id, icon, label]) => (
+          <button
+            key={id}
+            className={`tab-btn ${tab === id ? "active" : ""}`}
+            onClick={() => setTab(id)}
+            aria-current={tab === id ? "page" : undefined}
+          >
+            <Icon name={icon} size={22} />
+            <span className="nav-label">{label}</span>
           </button>
         ))}
       </nav>
 
-      {tab !== "settings" && <button className="fab" aria-label="Create" onClick={() => openNew("note")}>+</button>}
+      {tab !== "settings" && (
+        <button className="fab" aria-label="Create note or checklist" onClick={() => openNew("note")}>
+          <Icon name="plus" size={26} />
+        </button>
+      )}
 
       {editing && (
         <Editor
@@ -323,3 +395,5 @@ export default function App() {
     </div>
   );
 }
+
+

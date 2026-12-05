@@ -1,0 +1,137 @@
+import type { SVGProps } from "react";
+
+export type IconName =
+  | "home"
+  | "calendar"
+  | "settings"
+  | "search"
+  | "plus"
+  | "grid"
+  | "list"
+  | "star"
+  | "star-filled"
+  | "close"
+  | "chevron-left"
+  | "chevron-right"
+  | "check"
+  | "trash";
+
+interface Props extends Omit<SVGProps<SVGSVGElement>, "name"> {
+  name: IconName;
+  size?: number;
+}
+
+const base = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+  focusable: false,
+};
+
+export default function Icon({ name, size = 20, ...props }: Props) {
+  const svg = { ...base, width: size, height: size, ...props };
+
+  switch (name) {
+    case "home":
+      return (
+        <svg {...svg}>
+          <path d="M3 10.6 12 3l9 7.6" />
+          <path d="M5.5 9.5V21h13V9.5" />
+          <path d="M9.5 21v-6h5v6" />
+        </svg>
+      );
+    case "calendar":
+      return (
+        <svg {...svg}>
+          <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+          <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg {...svg}>
+          <path d="M3 6h11M18 6h3M3 12h5M12 12h9M3 18h9M16 18h5" />
+          <circle cx="16" cy="6" r="2" />
+          <circle cx="10" cy="12" r="2" />
+          <circle cx="14" cy="18" r="2" />
+        </svg>
+      );
+    case "search":
+      return (
+        <svg {...svg}>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      );
+    case "plus":
+      return (
+        <svg {...svg}>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
+    case "grid":
+      return (
+        <svg {...svg}>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    case "list":
+      return (
+        <svg {...svg}>
+          <path d="M8 6h13M8 12h13M8 18h13" />
+          <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" strokeWidth={2.4} />
+        </svg>
+      );
+    case "star":
+      return (
+        <svg {...svg}>
+          <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" />
+        </svg>
+      );
+    case "star-filled":
+      return (
+        <svg {...svg} fill="currentColor" stroke="none">
+          <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" />
+        </svg>
+      );
+    case "close":
+      return (
+        <svg {...svg}>
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      );
+    case "chevron-left":
+      return (
+        <svg {...svg}>
+          <path d="m15 5-7 7 7 7" />
+        </svg>
+      );
+    case "chevron-right":
+      return (
+        <svg {...svg}>
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      );
+    case "check":
+      return (
+        <svg {...svg}>
+          <path d="m4.5 12.5 5 5 10-11" />
+        </svg>
+      );
+    case "trash":
+      return (
+        <svg {...svg}>
+          <path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 13h9.4l.8-13M10 11v6M14 11v6" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}

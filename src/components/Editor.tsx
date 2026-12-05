@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChecklistItem, Note, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
+import Icon from "./Icon";
 
 interface Props {
   note: Note;
@@ -56,23 +57,48 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
       <div className="modal" role="dialog" aria-modal="true" aria-label={isNew ? "Create item" : "Edit item"}>
         <div className="modal-header">
           <h2>{isNew ? "Create" : "Edit"} {note.type === "checklist" ? "checklist" : "note"}</h2>
-          <button className="icon-btn" onClick={onCancel} aria-label="Close">×</button>
+          <button className="icon-btn" onClick={onCancel} aria-label="Close">
+            <Icon name="close" size={18} />
+          </button>
         </div>
 
         <div className="modal-body">
-          <div className="inline" style={{ justifyContent: "space-between" }}>
-            <div className="segmented" role="group" aria-label="Type">
-              <button className={note.type === "note" ? "active" : ""} onClick={() => setType("note")}>Note</button>
-              <button className={note.type === "checklist" ? "active" : ""} onClick={() => setType("checklist")}>Checklist</button>
+          <div className="editor-toolbar">
+            <div className="segmented" role="group" aria-label="Item type">
+              <button
+                className={note.type === "note" ? "active" : ""}
+                aria-pressed={note.type === "note"}
+                onClick={() => setType("note")}
+              >
+                Note
+              </button>
+              <button
+                className={note.type === "checklist" ? "active" : ""}
+                aria-pressed={note.type === "checklist"}
+                onClick={() => setType("checklist")}
+              >
+                Checklist
+              </button>
             </div>
-            <label className="inline" style={{ color: "var(--text-muted)", fontSize: 14 }}>
-              <input type="checkbox" checked={note.pinned} onChange={(e) => set({ pinned: e.target.checked })} /> Pin
-            </label>
+            <button
+              className={`pin-toggle ${note.pinned ? "active" : ""}`}
+              aria-pressed={note.pinned}
+              onClick={() => set({ pinned: !note.pinned })}
+            >
+              <Icon name={note.pinned ? "star-filled" : "star"} size={16} />
+              <span>{note.pinned ? "Pinned" : "Pin"}</span>
+            </button>
           </div>
 
           <div className="field">
             <label htmlFor="title">Title</label>
-            <input id="title" type="text" value={note.title} onChange={(e) => set({ title: e.target.value })} placeholder={note.type === "checklist" ? "Checklist name" : "Note title"} />
+            <input
+              id="title"
+              type="text"
+              value={note.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder={note.type === "checklist" ? "Checklist name" : "Note title"}
+            />
           </div>
 
           {note.type === "note" ? (
@@ -82,13 +108,26 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
             </div>
           ) : (
             <div className="field">
-              <label>Checklist items</label>
+              <span className="field-label">Checklist items</span>
               <div className="checklist-editor">
-                {note.items.map((item) => (
+                {note.items.map((item, index) => (
                   <div key={item.id} className={`check-item ${item.done ? "done" : ""}`}>
-                    <input type="checkbox" checked={item.done} onChange={(e) => updateItem(item.id, { done: e.target.checked })} aria-label="Mark done" />
-                    <input type="text" value={item.text} onChange={(e) => updateItem(item.id, { text: e.target.value })} placeholder="Item" />
-                    <button className="icon-btn" onClick={() => removeItem(item.id)} aria-label="Remove item">×</button>
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      onChange={(e) => updateItem(item.id, { done: e.target.checked })}
+                      aria-label={`Mark ${item.text || `item ${index + 1}`} done`}
+                    />
+                    <input
+                      type="text"
+                      value={item.text}
+                      onChange={(e) => updateItem(item.id, { text: e.target.value })}
+                      placeholder="Item"
+                      aria-label={`Checklist item ${index + 1}`}
+                    />
+                    <button className="icon-btn" onClick={() => removeItem(item.id)} aria-label="Remove item">
+                      <Icon name="close" size={16} />
+                    </button>
                   </div>
                 ))}
                 <div className="add-item-row">
@@ -97,9 +136,13 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                     value={newItem}
                     onChange={(e) => setNewItem(e.target.value)}
                     placeholder="Add an item..."
+                    aria-label="New checklist item"
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addItem(); } }}
                   />
-                  <button className="ghost-btn" onClick={addItem}>Add</button>
+                  <button className="ghost-btn" onClick={addItem}>
+                    <Icon name="plus" size={16} />
+                    <span>Add</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -107,16 +150,25 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
           <div className="field">
             <label htmlFor="tags">Tags</label>
-            <input id="tags" type="text" value={tagsValue} onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} placeholder="work, personal, ideas" />
+            <input
+              id="tags"
+              type="text"
+              value={tagsValue}
+              onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })}
+              placeholder="work, personal, ideas"
+            />
           </div>
 
           <div className="field schedule-field">
-            <div className="inline" style={{ justifyContent: "space-between" }}>
-              <label>Schedule {note.type === "checklist" ? "(checklist)" : "(optional)"}</label>
+            <div className="schedule-head">
+              <span className="field-label">Schedule {note.type === "checklist" ? "(checklist)" : "(optional)"}</span>
               {schedule ? (
-                <button className="ghost-btn" onClick={() => setSchedule(null)}>Clear</button>
+                <button className="ghost-btn compact-btn" onClick={() => setSchedule(null)}>Clear</button>
               ) : (
-                <button className="ghost-btn" onClick={() => setSchedule({ date: new Date().toISOString().slice(0, 10), repeat: "none" })}>Add schedule</button>
+                <button className="ghost-btn compact-btn" onClick={() => setSchedule({ date: new Date().toISOString().slice(0, 10), repeat: "none" })}>
+                  <Icon name="calendar" size={16} />
+                  <span>Add schedule</span>
+                </button>
               )}
             </div>
             {schedule && (
@@ -149,8 +201,13 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
         </div>
 
         <div className="modal-footer">
-          <div>
-            {!isNew && <button className="danger-btn" onClick={onDelete}>Delete</button>}
+          <div className="footer-delete">
+            {!isNew && (
+              <button className="danger-btn" onClick={onDelete}>
+                <Icon name="trash" size={16} />
+                <span>Delete</span>
+              </button>
+            )}
           </div>
           <div className="footer-actions">
             <button className="ghost-btn" onClick={onCancel}>Cancel</button>

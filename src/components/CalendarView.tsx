@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Note } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, startOfMonth, toDateKey } from "../utils/schedule";
+import Icon from "./Icon";
 
 interface Props {
   notes: Note[];
@@ -28,6 +29,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const selectedNotes = selectedDate ? notesForDate(notes, selectedDate, false) : [];
   const activeSelected = selectedNotes.filter(isActiveChecklist);
   const otherSelected = selectedNotes.filter((n) => !isActiveChecklist(n));
+  const todayKey = toDateKey(new Date());
 
   useEffect(() => {
     if (!selectedDate) return;
@@ -37,21 +39,25 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   }, [selectedDate]);
 
   return (
-    <section className="section">
+    <section className="section" aria-label="Calendar">
       <div className="calendar panel">
         <div className="calendar-header">
-          <div>
+          <div className="calendar-title">
             <p className="eyebrow">{month.getFullYear()}</p>
             <h2>{month.toLocaleString(undefined, { month: "long" })}</h2>
           </div>
-          <div className="inline">
-            <button className="ghost-btn" onClick={() => setMonth(startOfMonth(new Date()))}>Today</button>
-            <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month">‹</button>
-            <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Next month">›</button>
+          <div className="calendar-nav">
+            <button className="ghost-btn today-btn" onClick={() => setMonth(startOfMonth(new Date()))}>Today</button>
+            <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month">
+              <Icon name="chevron-left" size={18} />
+            </button>
+            <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Next month">
+              <Icon name="chevron-right" size={18} />
+            </button>
           </div>
         </div>
 
-        <div className="calendar-weekdays">
+        <div className="calendar-weekdays" aria-hidden="true">
           {WEEKDAYS.map((d) => <div key={d} className="calendar-weekday">{d}</div>)}
         </div>
 
@@ -59,7 +65,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
           {cells.map((d) => {
             const key = toDateKey(d);
             const inMonth = d.getMonth() === month.getMonth();
-            const isToday = key === toDateKey(new Date());
+            const isToday = key === todayKey;
             const isSelected = key === selectedDate;
             const dayItems = notesForDate(notes, key, true);
             return (
@@ -67,6 +73,9 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                 key={key}
                 className={`calendar-cell ${inMonth ? "" : "muted"} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
                 onClick={() => setSelectedDate(key)}
+                aria-label={cellLabel(d, inMonth, isToday, dayItems.length)}
+                aria-current={isToday ? "date" : undefined}
+                aria-pressed={isSelected}
               >
                 <div className="calendar-cell-top">
                   <span className="calendar-day">{d.getDate()}</span>
@@ -80,6 +89,15 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                   ))}
                   {dayItems.length > 2 && <span className="calendar-more">+{dayItems.length - 2} more</span>}
                 </div>
+                <div className="calendar-dots" aria-hidden="true">
+                  {dayItems.slice(0, 3).map((n) => (
+                    <span
+                      key={n.id}
+                      className={`dot ${n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}
+                    />
+                  ))}
+                  {dayItems.length > 3 && <span className="dot-more">+</span>}
+                </div>
               </button>
             );
           })}
@@ -88,22 +106,30 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
 
       {selectedDate && (
         <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setSelectedDate(null)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={`Schedule for ${selectedDate}`}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={`Schedule for ${parseDisplayDate(selectedDate)}`}>
             <div className="modal-header">
               <div>
                 <p className="eyebrow">Scheduled day</p>
                 <h2>{parseDisplayDate(selectedDate)}</h2>
               </div>
-              <button className="icon-btn" onClick={() => setSelectedDate(null)} aria-label="Close">×</button>
+              <button className="icon-btn" onClick={() => setSelectedDate(null)} aria-label="Close">
+                <Icon name="close" size={18} />
+              </button>
             </div>
-            <div className="modal-body">
-              <div className="inline" style={{ justifyContent: "space-between" }}>
-                <p className="subtitle" style={{ margin: 0 }}>Active and scheduled items for this day.</p>
-                <button className="primary-btn" onClick={() => onAddForDate(selectedDate)}>+ Add</button>
+            <div className="modal-body day-popup-body">
+              <div className="day-popup-head">
+                <p className="page-subtitle">Active and scheduled items for this day.</p>
+                <button className="primary-btn" onClick={() => onAddForDate(selectedDate)}>
+                  <Icon name="plus" size={16} />
+                  <span>Add</span>
+                </button>
               </div>
 
               {selectedNotes.length === 0 ? (
-                <div className="empty"><strong>No items scheduled</strong><span>Add a note or checklist for this day.</span></div>
+                <div className="empty">
+                  <strong>No items scheduled</strong>
+                  <span>Add a note or checklist for this day.</span>
+                </div>
               ) : (
                 <>
                   {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={onEdit} />}
@@ -125,12 +151,12 @@ function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEd
       <div className="day-items">
         {notes.map((n) => (
           <div key={n.id} className="day-item">
-            <div>
-              <div className="inline" style={{ gap: 8 }}>
+            <div className="day-item-main">
+              <div className="day-item-title">
                 <strong>{n.title || (n.type === "checklist" ? "Untitled checklist" : "Untitled note")}</strong>
                 <span className={`badge ${n.type === "checklist" ? "accent" : ""}`}>{n.type}</span>
               </div>
-              <div className="note-meta" style={{ marginTop: 4 }}>
+              <div className="note-meta">
                 <span>{formatSchedule(n.schedule)}</span>
                 {n.type === "checklist" && <span>{n.items.filter((i) => i.done).length}/{n.items.length} done</span>}
               </div>
@@ -141,6 +167,15 @@ function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEd
       </div>
     </div>
   );
+}
+
+function cellLabel(d: Date, inMonth: boolean, isToday: boolean, count: number) {
+  const dateLabel = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const parts = [dateLabel];
+  if (!inMonth) parts.push("outside current month");
+  if (isToday) parts.push("today");
+  parts.push(count === 0 ? "no scheduled items" : `${count} scheduled item${count === 1 ? "" : "s"}`);
+  return parts.join(", ");
 }
 
 function parseDisplayDate(key: string) {
