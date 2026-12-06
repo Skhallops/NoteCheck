@@ -70,12 +70,14 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     if (patch === null) return set({ schedule: null });
     const base = schedule ?? { date: toDateKey(new Date()), repeat: "none" as RepeatRule, daysOfWeek: [] as number[] };
     const next = { ...base, ...patch } as NonNullable<Note["schedule"]>;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next.date || "")) next.date = toDateKey(new Date());
     next.daysOfWeek = normalizeDays(next.daysOfWeek);
     if (next.repeat === "custom" && next.daysOfWeek.length === 0) {
-      const d = next.date && /^\d{4}-\d{2}-\d{2}$/.test(next.date) ? new Date(next.date + "T00:00:00").getDay() : new Date().getDay();
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(next.date) ? new Date(next.date + "T00:00:00").getDay() : new Date().getDay();
       next.daysOfWeek = [d];
     }
     if (next.repeat !== "custom") next.daysOfWeek = undefined;
+    if (next.endDate && !/^\d{4}-\d{2}-\d{2}$/.test(next.endDate)) next.endDate = undefined;
     if (next.endDate && next.date && next.endDate < next.date) next.endDate = next.date;
     set({ schedule: next });
   };
@@ -262,7 +264,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                 ))}
                 <div className="add-item-row">
                   <input type="text" value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder="Add an item..." aria-label="New checklist item" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addItem(); } }} />
-                  <button className="ghost-btn" type="button" onClick={addItem}><Icon name="plus" size={16} /><span>Add</span></button>
+                  <button className="ghost-btn" type="button" onClick={addItem} disabled={!newItem.trim()}><Icon name="plus" size={16} /><span>Add</span></button>
                 </div>
               </div>
               <p className="field-hint">Tip: press and hold the handle to reorder items.</p>

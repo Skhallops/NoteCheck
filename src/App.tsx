@@ -14,7 +14,7 @@ type SortMode = "updated" | "created" | "title";
 
 function formatDate(iso: string) {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
+  if (Number.isNaN(d.getTime())) return "Unknown date";
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
@@ -191,7 +191,12 @@ export default function App() {
     const source = noteOverride ?? editing;
     if (!source) return;
     const next = normalize(source);
-    if (!isMeaningful(next)) { closeEditor(); return; }
+    if (!isMeaningful(next)) {
+      // If an existing note was cleared out, remove it instead of leaving stale content.
+      if (!isNew) setNotes((prev) => prev.filter((n) => n.id !== next.id));
+      closeEditor();
+      return;
+    }
     setNotes((prev) => {
       const exists = prev.some((n) => n.id === next.id);
       if (exists) return prev.map((n) => (n.id === next.id ? next : n));

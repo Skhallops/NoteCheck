@@ -93,7 +93,7 @@ function formatCustomDays(days: number[]): string {
 }
 
 export function formatSchedule(schedule?: Schedule | null): string {
-  if (!schedule?.date) return "No schedule";
+  if (!schedule?.date || !isValidDateKey(schedule.date)) return "No schedule";
   const d = parseDateKey(schedule.date);
   const dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const rep = schedule.repeat && schedule.repeat !== "none"

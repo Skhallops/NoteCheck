@@ -184,7 +184,9 @@ function cellLabel(d: Date, inMonth: boolean, isToday: boolean, count: number) {
 
 function parseDisplayDate(key: string) {
   const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime())) return key;
+  return dt.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
 

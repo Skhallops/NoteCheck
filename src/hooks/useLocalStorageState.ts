@@ -1,4 +1,4 @@
-﻿import { Dispatch, SetStateAction, useEffect, useState } from "react";
+﻿import { Dispatch, SetStateAction, useEffect, useRef, useState } from "react";
 import { load, save } from "../utils/storage";
 
 export function useLocalStorageState<T>(
@@ -6,6 +6,7 @@ export function useLocalStorageState<T>(
   fallback: T | (() => T),
 ): [T, Dispatch<SetStateAction<T>>, boolean] {
   const [saveError, setSaveError] = useState(false);
+  const hydrated = useRef(false);
   const [value, setValue] = useState<T>(() => {
     const resolved = fallback instanceof Function ? fallback() : fallback;
     const loaded = load(key, resolved);
@@ -15,6 +16,12 @@ export function useLocalStorageState<T>(
   });
 
   useEffect(() => {
+    // Skip the initial mount write so corrupt stored data is not overwritten
+    // (load() already created a .corrupt-backup when it fell back).
+    if (!hydrated.current) {
+      hydrated.current = true;
+      return;
+    }
     const ok = save(key, value);
     setSaveError(!ok);
   }, [key, value]);
