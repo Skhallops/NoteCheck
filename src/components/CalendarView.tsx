@@ -37,7 +37,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
 
 
   return (
-    <section className="section calendar-section" aria-label="Calendar" style={{ overflowY: "auto", minHeight: 0 }}>
+    <section className="section calendar-section" aria-label="Calendar" style={{ paddingBottom: 100 }}>
       <div className="calendar panel">
         <div className="calendar-header">
           <div className="calendar-title">
@@ -70,7 +70,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
               <button
                 key={key}
                 className={`calendar-cell ${inMonth ? "" : "muted"} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
-                onClick={() => setSelectedDate(key)}
+                onClick={() => setSelectedDate(isSelected ? null : key)}
                 aria-label={cellLabel(d, inMonth, isToday, dayItems.length)}
                 aria-current={isToday ? "date" : undefined}
                 aria-pressed={isSelected}

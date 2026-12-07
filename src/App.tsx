@@ -7,9 +7,9 @@ import { seedNotes } from "./data/seed";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 import { uid } from "./utils/id";
-import { formatSchedule, isActiveChecklist, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
+import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
 
-type Filter = "all" | "today" | "notes" | "checklists" | "pinned";
+type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned";
 type SortMode = "updated" | "created" | "title";
 type HomeSection = { key: string; title: string; subtitle?: string; items: Note[] };
 
@@ -123,7 +123,7 @@ function checklistProgress(note: Note) {
 }
 
 function isOverdue(note: Note, today: string) {
-  return scheduleStatus(note.schedule, today) === "overdue" && !isActiveChecklist(note) ? false : scheduleStatus(note.schedule, today) === "overdue";
+  return scheduleStatus(note.schedule, today) === "overdue";
 }
 
 function isDueToday(note: Note, today: string) {
@@ -190,6 +190,7 @@ export default function App() {
         if (filter === "checklists" && n.type !== "checklist") return false;
         if (filter === "pinned" && !n.pinned) return false;
         if (filter === "today") { if (!occursOnDate(n.schedule, today)) return false; }
+        if (filter === "overdue") { if (!isOverdue(n, today)) return false; }
         if (!q) return true;
         const haystack = [n.title, n.content, n.tags.join(" "), n.items.map((i) => i.text).join(" "), n.schedule?.date || "", n.schedule?.repeat || ""].join(" ").toLowerCase();
         return haystack.includes(q);
@@ -421,15 +422,15 @@ export default function App() {
       {tab === "home" && (
         <>
           <div className="summary-row" role="group" aria-label="Overview">
-            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} onClick={() => setFilter('today')}>
+            <button className={`summary-card ${filter === 'overdue' ? 'is-active' : ''}`} onClick={() => { setFilter('overdue'); setQuery(''); }}>
               <div className="summary-value warn">{stats.overdue}</div>
               <div className="summary-label">Overdue</div>
             </button>
-            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} onClick={() => setFilter('today')}>
+            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} onClick={() => { setFilter('today'); setQuery(''); }}>
               <div className="summary-value accent">{stats.dueToday}</div>
               <div className="summary-label">Due today</div>
             </button>
-            <button className="summary-card" onClick={() => { setFilter('all'); setQuery(''); }}>
+            <button className={`summary-card ${filter === 'all' && !query ? 'is-active' : ''}`} onClick={() => { setFilter('all'); setQuery(''); }}>
               <div className="summary-value ok">{stats.done}</div>
               <div className="summary-label">Tasks done</div>
             </button>
@@ -452,7 +453,7 @@ export default function App() {
             </div>
             <div className="toolbar-row">
               <div className="chip-row" role="group" aria-label="Filter notes">
-                {(["all", "today", "notes", "checklists", "pinned"] as Filter[]).map((f) => (
+                {(["all", "today", "overdue", "notes", "checklists", "pinned"] as Filter[]).map((f) => (
                   <button
                     key={f}
                     className={`chip ${filter === f ? "active" : ""}`}
