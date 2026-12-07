@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { Note } from "../types";
-import { addMonths, formatSchedule, isActiveChecklist, notesForDate, startOfMonth, toDateKey } from "../utils/schedule";
+import { addMonths, formatSchedule, isActiveChecklist, notesForDate, scheduleStatus, startOfMonth, toDateKey } from "../utils/schedule";
 import Icon from "./Icon";
 
 interface Props {
@@ -37,7 +37,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
 
 
   return (
-    <section className="section" aria-label="Calendar">
+    <section className="section calendar-section" aria-label="Calendar" style={{ overflowY: "auto", minHeight: 0 }}>
       <div className="calendar panel">
         <div className="calendar-header">
           <div className="calendar-title">
@@ -88,12 +88,16 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                   {dayItems.length > 2 && <span className="calendar-more">+{dayItems.length - 2} more</span>}
                 </div>
                 <div className="calendar-dots" aria-hidden="true">
-                  {dayItems.slice(0, 3).map((n) => (
-                    <span
-                      key={n.id}
-                      className={`dot ${n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}
-                    />
-                  ))}
+                  {dayItems.slice(0, 3).map((n) => {
+                    const status = scheduleStatus(n.schedule);
+                    const isDone = n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done);
+                    return (
+                      <span
+                        key={n.id}
+                        className={`dot ${isDone ? "done" : status === "overdue" ? "warn" : status === "today" ? "today" : ""}`}
+                      />
+                    );
+                  })}
                   {dayItems.length > 3 && <span className="dot-more">+</span>}
                 </div>
               </button>

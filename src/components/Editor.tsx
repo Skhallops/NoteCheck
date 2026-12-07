@@ -311,14 +311,16 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
         <div className="modal-body">
           <div className="editor-toolbar">
-            <div className="segmented" role="group" aria-label="Item type">
-              <button type="button" className={note.type === "note" ? "active" : ""} aria-pressed={note.type === "note"} onClick={() => setType("note")}>Note</button>
-              <button type="button" className={note.type === "checklist" ? "active" : ""} aria-pressed={note.type === "checklist"} onClick={() => setType("checklist")}>Checklist</button>
+            <div className="toolbar-group" role="group" aria-label="Options">
+              <div className="segmented" role="group" aria-label="Item type">
+                <button type="button" className={note.type === "note" ? "active" : ""} aria-pressed={note.type === "note"} onClick={() => setType("note")}>Note</button>
+                <button type="button" className={note.type === "checklist" ? "active" : ""} aria-pressed={note.type === "checklist"} onClick={() => setType("checklist")}>Checklist</button>
+              </div>
+              <button type="button" className={`pin-toggle ${note.pinned ? "active" : ""}`} aria-pressed={note.pinned} onClick={() => set({ pinned: !note.pinned })}>
+                <Icon name={note.pinned ? "star-filled" : "star"} size={16} />
+                <span>{note.pinned ? "Pinned" : "Pin"}</span>
+              </button>
             </div>
-            <button type="button" className={`pin-toggle ${note.pinned ? "active" : ""}`} aria-pressed={note.pinned} onClick={() => set({ pinned: !note.pinned })}>
-              <Icon name={note.pinned ? "star-filled" : "star"} size={16} />
-              <span>{note.pinned ? "Pinned" : "Pin"}</span>
-            </button>
           </div>
 
           <div className="field">

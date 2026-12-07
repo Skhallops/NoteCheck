@@ -18,7 +18,7 @@ const ACCENTS: AccentColor[] = ["blue", "teal", "amber", "coral", "violet"];
 
 export default function Settings({ theme, accent, viewMode, onTheme, onAccent, onViewMode, onExport, onImport, onClearAll, noteCount }: Props) {
   return (
-    <div className="settings-grid">
+    <div className="settings-grid" style={{ paddingBottom: 92 }}>
       <div className="setting-card">
         <div className="setting-card-head">
           <h3>Appearance</h3>
@@ -40,9 +40,12 @@ export default function Settings({ theme, accent, viewMode, onTheme, onAccent, o
         <div className="setting-control">
           <div className="swatches" role="group" aria-label="Accent color">
             {ACCENTS.map((a) => (
-              <button key={a} className={`swatch ${a}`} aria-label={`${a} accent`} aria-pressed={accent === a} onClick={() => onAccent(a)} title={a}>
-                <Icon name="check" size={18} />
-              </button>
+              <div key={a} className="swatch-wrapper">
+                <button className={`swatch ${a} ${accent === a ? "active" : ""}`} aria-label={`${a} accent`} aria-pressed={accent === a} onClick={() => onAccent(a)} title={a}>
+                  {accent === a && <Icon name="check" size={18} />}
+                </button>
+                <span className="swatch-label">{a[0].toUpperCase() + a.slice(1)}</span>
+              </div>
             ))}
           </div>
         </div>

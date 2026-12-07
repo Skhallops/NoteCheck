@@ -108,7 +108,7 @@ function isMeaningful(note: Note) {
 function preview(note: Note) {
   if (note.type === "checklist") {
     const remaining = note.items.filter((i) => !i.done).slice(0, 2).map((i) => i.text);
-    if (remaining.length > 0) return remaining.join(" ? ");
+    if (remaining.length > 0) return remaining.join(" · ");
     if (note.items.length > 0) return "All items completed";
     return "No checklist items yet";
   }
@@ -508,7 +508,7 @@ export default function App() {
               ) : null}
             </div>
           ) : (
-            <div className="home-sections">
+            <div className="home-sections" style={{ paddingBottom: 92 }}>
               {homeSections.map((section) => (
                 <div key={section.key} className="home-section">
                   <div className="section-header">
@@ -516,8 +516,6 @@ export default function App() {
                       <h2 id={section.key === "today" ? "recent-title" : undefined}>{section.title}</h2>
                       <p>{section.subtitle || `${section.items.length} item${section.items.length !== 1 ? "s" : ""}`}</p>
                     </div>
-                    {section.key === "overdue" && <span className="section-pill warn">Action needed</span>}
-                    {section.key === "today" && <span className="section-pill accent">Today</span>}
                   </div>
                   <div className={`notes-grid ${viewMode === "list" ? "list" : ""}`}>
                     {section.items.map((note) => {
