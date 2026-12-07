@@ -1,19 +1,49 @@
-﻿import { useEffect, useMemo, useState } from "react";
-import { Note } from "../types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Note, NoteType } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, scheduleStatus, startOfMonth, toDateKey } from "../utils/schedule";
 import Icon from "./Icon";
 
 interface Props {
   notes: Note[];
   onEdit: (note: Note) => void;
-  onAddForDate: (dateKey: string) => void;
+  onAddForDate: (dateKey: string, type?: NoteType) => void;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
 export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDate, setSelectedDate] = useState<string | null>(() => toDateKey(new Date()));
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const addBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const todayKey = toDateKey(new Date());
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSheetOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheetOpen]);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const t = window.setTimeout(() => addBtnRef.current?.focus(), 60);
+    return () => window.clearTimeout(t);
+  }, [sheetOpen, selectedDate]);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const body = document.body;
+    const count = Number(body.dataset.modalCount || "0");
+    body.dataset.modalCount = String(count + 1);
+    body.classList.add("modal-open");
+    return () => {
+      const next = Number(body.dataset.modalCount || "1") - 1;
+      if (next <= 0) { delete body.dataset.modalCount; body.classList.remove("modal-open"); }
+      else { body.dataset.modalCount = String(next); }
+    };
+  }, [sheetOpen]);
 
   const cells = useMemo(() => {
     const first = startOfMonth(month);
@@ -29,23 +59,25 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const selectedNotes = selectedDate ? notesForDate(notes, selectedDate, false) : [];
   const activeSelected = selectedNotes.filter(isActiveChecklist);
   const otherSelected = selectedNotes.filter((n) => !isActiveChecklist(n));
-  const todayKey = toDateKey(new Date());
   const selectedLabel = selectedDate ? parseDisplayDate(selectedDate) : "";
+  const selectedShort = selectedDate ? parseShortDate(selectedDate) : "";
 
-
-
-
+  const openDay = (key: string) => {
+    setSelectedDate(key);
+    setSheetOpen(true);
+  };
 
   return (
     <section className="section calendar-section" aria-label="Calendar" style={{ paddingBottom: 100 }}>
       <div className="calendar panel">
         <div className="calendar-header">
           <div className="calendar-title">
-            <p className="eyebrow">{month.getFullYear()}</p>
-            <h2>{month.toLocaleString(undefined, { month: "long" })}</h2>
+            <p className="eyebrow">Calendar</p>
+            <h2>{month.toLocaleString(undefined, { month: "long", year: "numeric" })}</h2>
+            <p className="calendar-sub">Tap a day to view scheduled items</p>
           </div>
           <div className="calendar-nav">
-            <button className="ghost-btn today-btn" onClick={() => setMonth(startOfMonth(new Date()))}>Today</button>
+            <button className="ghost-btn today-btn" onClick={() => { const t = startOfMonth(new Date()); setMonth(t); setSelectedDate(todayKey); }}>Today</button>
             <button className="icon-btn" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month">
               <Icon name="chevron-left" size={18} />
             </button>
@@ -56,7 +88,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
         </div>
 
         <div className="calendar-weekdays" aria-hidden="true">
-          {WEEKDAYS.map((d) => <div key={d} className="calendar-weekday">{d}</div>)}
+          {WEEKDAYS.map((d, i) => <div key={d + i} className="calendar-weekday">{d}</div>)}
         </div>
 
         <div className="calendar-grid">
@@ -70,22 +102,13 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
               <button
                 key={key}
                 className={`calendar-cell ${inMonth ? "" : "muted"} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
-                onClick={() => setSelectedDate(isSelected ? null : key)}
+                onClick={() => openDay(key)}
                 aria-label={cellLabel(d, inMonth, isToday, dayItems.length)}
                 aria-current={isToday ? "date" : undefined}
                 aria-pressed={isSelected}
               >
                 <div className="calendar-cell-top">
                   <span className="calendar-day">{d.getDate()}</span>
-                  {dayItems.length > 0 && <span className="calendar-count">{dayItems.length}</span>}
-                </div>
-                <div className="calendar-items">
-                  {dayItems.slice(0, 2).map((n) => (
-                    <span key={n.id} className={`calendar-item-pill ${n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done) ? "done" : ""}`}>
-                      {n.title || "Untitled checklist"}
-                    </span>
-                  ))}
-                  {dayItems.length > 2 && <span className="calendar-more">+{dayItems.length - 2} more</span>}
                 </div>
                 <div className="calendar-dots" aria-hidden="true">
                   {dayItems.slice(0, 3).map((n) => {
@@ -98,7 +121,6 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                       />
                     );
                   })}
-                  {dayItems.length > 3 && <span className="dot-more">+</span>}
                 </div>
               </button>
             );
@@ -106,35 +128,56 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
         </div>
       </div>
 
-      <div className="agenda panel" aria-label="Day agenda">
-        <div className="agenda-head">
-          <div>
-            <p className="eyebrow">Day agenda</p>
-            <h3>{selectedDate ? selectedLabel : "Select a day"}</h3>
-            <p className="page-subtitle">{selectedDate ? `${selectedNotes.length} scheduled item${selectedNotes.length === 1 ? "" : "s"}` : "Tap a date to see scheduled items."}</p>
-          </div>
-          {selectedDate && (
-            <button className="primary-btn" onClick={() => onAddForDate(selectedDate)}>
-              <Icon name="plus" size={16} />
-              <span>Add</span>
-            </button>
-          )}
+      <div className="calendar-hint panel">
+        <div className="calendar-hint-icon" aria-hidden="true"><Icon name="calendar" size={18} /></div>
+        <div>
+          <strong>Clean month view</strong>
+          <p>Dots show scheduled activity. Tap a day to open its agenda.</p>
         </div>
-
-        {!selectedDate ? (
-          <div className="empty compact-empty"><strong>Pick a day</strong><span>Your agenda will appear here.</span></div>
-        ) : selectedNotes.length === 0 ? (
-          <div className="empty compact-empty">
-            <strong>No items scheduled</strong>
-            <span>Add a note or checklist for this day.</span>
-          </div>
-        ) : (
-          <div className="agenda-groups">
-            {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={(n) => { onEdit(n); }} />}
-            {otherSelected.length > 0 && <DayGroup title="Other scheduled items" notes={otherSelected} onEdit={(n) => { onEdit(n); }} />}
-          </div>
-        )}
       </div>
+
+      {sheetOpen && selectedDate && (
+        <div className="day-sheet-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setSheetOpen(false); }}>
+          <div className="day-sheet" role="dialog" aria-modal="true" aria-label={`Day details for ${selectedLabel}`}>
+            <div className="day-sheet-handle" aria-hidden="true" />
+            <div className="day-sheet-head">
+              <div className="day-sheet-title-wrap">
+                <p className="eyebrow">Selected day</p>
+                <h3>{selectedLabel}</h3>
+                <p className="page-subtitle">
+                  {selectedNotes.length === 0
+                    ? "No active notes or checklists scheduled for this day."
+                    : `${selectedNotes.length} scheduled item${selectedNotes.length === 1 ? "" : "s"} · Active notes & checklists`}
+                </p>
+              </div>
+              <button ref={addBtnRef} className="primary-btn" onClick={() => { setSheetOpen(false); onAddForDate(selectedDate, "note"); }}>
+                <Icon name="plus" size={16} />
+                <span>Add</span>
+              </button>
+            </div>
+
+            <div className="day-sheet-body">
+              {selectedNotes.length === 0 ? (
+                <div className="empty compact-empty day-sheet-empty">
+                  <strong>Nothing scheduled</strong>
+                  <span>Create a note or checklist for {selectedShort}.</span>
+                </div>
+              ) : (
+                <div className="agenda-groups">
+                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={(n) => { setSheetOpen(false); onEdit(n); }} />}
+                  {otherSelected.length > 0 && <DayGroup title="Notes & other items" notes={otherSelected} onEdit={(n) => { setSheetOpen(false); onEdit(n); }} />}
+                </div>
+              )}
+            </div>
+
+            <div className="day-sheet-footer">
+              <button className="ghost-btn" onClick={() => setSheetOpen(false)}>Close</button>
+              <button className="ghost-btn" onClick={() => { setSheetOpen(false); onAddForDate(selectedDate, "note"); }}>Add note</button>
+              <button className="primary-btn" onClick={() => { setSheetOpen(false); onAddForDate(selectedDate, "checklist"); }}>Add checklist</button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -144,21 +187,32 @@ function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEd
     <div className="day-group">
       <h3>{title}</h3>
       <div className="day-items">
-        {notes.map((n) => (
-          <div key={n.id} className="day-item">
-            <div className="day-item-main">
-              <div className="day-item-title">
-                <strong>{n.title || (n.type === "checklist" ? "Untitled checklist" : "Untitled note")}</strong>
-                <span className={`badge ${n.type === "checklist" ? "accent" : ""}`}>{n.type}</span>
+        {notes.map((n) => {
+          const total = n.items.length;
+          const done = n.items.filter((i) => i.done).length;
+          const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+          return (
+            <div key={n.id} className={`day-item color-${n.color || "blue"}`}>
+              <span className={`day-item-marker color-${n.color || "blue"}`} aria-hidden="true" />
+              <div className="day-item-main">
+                <div className="day-item-title">
+                  <strong>{n.title || (n.type === "checklist" ? "Untitled checklist" : "Untitled note")}</strong>
+                  <span className={`badge ${n.type === "checklist" ? "accent" : ""}`}>{n.type}</span>
+                </div>
+                <div className="note-meta">
+                  <span>{formatSchedule(n.schedule)}</span>
+                  {n.type === "checklist" && <span>{done}/{total} done</span>}
+                </div>
+                {n.type === "checklist" && total > 0 && (
+                  <div className="day-item-progress" aria-hidden="true">
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
+                )}
               </div>
-              <div className="note-meta">
-                <span>{formatSchedule(n.schedule)}</span>
-                {n.type === "checklist" && <span>{n.items.filter((i) => i.done).length}/{n.items.length} done</span>}
-              </div>
+              <button className="ghost-btn day-item-edit" onClick={() => onEdit(n)}>Edit</button>
             </div>
-            <button className="ghost-btn" onClick={() => onEdit(n)}>Edit</button>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -180,4 +234,9 @@ function parseDisplayDate(key: string) {
   return dt.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
-
+function parseShortDate(key: string) {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime())) return key;
+  return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CalendarView from "./components/CalendarView";
 import Editor from "./components/Editor";
 import Icon, { type IconName } from "./components/Icon";
@@ -248,6 +248,10 @@ export default function App() {
     setIsNew(true);
   };
 
+  const openNewForDate = (dateKey: string, type: NoteType = "note") => {
+    openNew(type, { date: dateKey, repeat: "none" });
+  };
+
   const openEdit = (note: Note) => {
     setEditing({ ...note, items: note.items.map((i) => ({ ...i })), tags: [...note.tags], schedule: note.schedule ? { ...note.schedule } : null });
     setIsNew(false);
@@ -366,10 +370,10 @@ export default function App() {
   const todayLabel = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const activeSubtitle =
     tab === "home"
-      ? `${todayLabel} ? Stay on top of your day.`
+      ? `${todayLabel} · Focus on what matters.`
       : tab === "calendar"
-        ? "Plan checklists by day and keep routines on track."
-        : "Make the app feel like yours.";
+        ? "Tap a day to view and plan scheduled items."
+        : "Customize the app without clutter.";
 
   return (
     <div className="app-shell">
@@ -383,29 +387,27 @@ export default function App() {
           </div>
           <div className="header-actions">
             {tab === "home" && (
-              <div className="segmented view-toggle" role="group" aria-label="View mode">
-                <button
-                  className={viewMode === "grid" ? "active" : ""}
-                  aria-pressed={viewMode === "grid"}
-                  aria-label="Grid view"
-                  onClick={() => setViewMode("grid")}
-                >
-                  <Icon name="grid" size={18} />
-                  <span className="seg-label">Grid</span>
-                </button>
+              <div className="segmented view-toggle compact" role="group" aria-label="View mode">
                 <button
                   className={viewMode === "list" ? "active" : ""}
                   aria-pressed={viewMode === "list"}
                   aria-label="List view"
                   onClick={() => setViewMode("list")}
                 >
-                  <Icon name="list" size={18} />
-                  <span className="seg-label">List</span>
+                  <Icon name="list" size={17} />
+                </button>
+                <button
+                  className={viewMode === "grid" ? "active" : ""}
+                  aria-pressed={viewMode === "grid"}
+                  aria-label="Grid view"
+                  onClick={() => setViewMode("grid")}
+                >
+                  <Icon name="grid" size={17} />
                 </button>
               </div>
             )}
             {tab !== "settings" && (
-              <button className="primary-btn new-btn" onClick={() => openNew("note")}>
+              <button className="primary-btn new-btn compact" onClick={() => openNew("note")}>
                 <Icon name="plus" size={18} />
                 <span>New</span>
               </button>
@@ -453,16 +455,23 @@ export default function App() {
             </div>
             <div className="toolbar-row">
               <div className="chip-row" role="group" aria-label="Filter notes">
-                {(["all", "today", "overdue", "notes", "checklists", "pinned"] as Filter[]).map((f) => (
-                  <button
-                    key={f}
-                    className={`chip ${filter === f ? "active" : ""}`}
-                    aria-pressed={filter === f}
-                    onClick={() => setFilter(f)}
-                  >
-                    {f[0].toUpperCase() + f.slice(1)}
-                  </button>
-                ))}
+                {([
+                    ["all", "All"],
+                    ["today", "Today"],
+                    ["overdue", "Overdue"],
+                    ["notes", "Notes"],
+                    ["checklists", "Checklists"],
+                    ["pinned", "Pinned"],
+                  ] as [Filter, string][]).map(([f, label]) => (
+                    <button
+                      key={f}
+                      className={`chip ${filter === f ? "active" : ""}`}
+                      aria-pressed={filter === f}
+                      onClick={() => setFilter(f)}
+                    >
+                      {label}
+                    </button>
+                  ))}
               </div>
               <label className="sort-control">
                 <span>Sort</span>
@@ -494,7 +503,7 @@ export default function App() {
         <CalendarView
           notes={notes}
           onEdit={openEdit}
-          onAddForDate={(dateKey) => openNew("checklist", { date: dateKey, repeat: "none" })}
+          onAddForDate={openNewForDate}
         />
       ) : (
         <section className="section" aria-labelledby="recent-title">

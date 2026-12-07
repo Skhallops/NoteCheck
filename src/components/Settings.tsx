@@ -1,4 +1,4 @@
-﻿import { AccentColor, ThemeMode, ViewMode } from "../types";
+import { AccentColor, ThemeMode, ViewMode } from "../types";
 import Icon from "./Icon";
 
 interface Props {
@@ -14,85 +14,180 @@ interface Props {
   noteCount: number;
 }
 
-const ACCENTS: AccentColor[] = ["blue", "teal", "amber", "coral", "violet"];
+const ACCENTS: { id: AccentColor; label: string }[] = [
+  { id: "blue", label: "Blue" },
+  { id: "teal", label: "Teal" },
+  { id: "amber", label: "Amber" },
+  { id: "coral", label: "Coral" },
+  { id: "violet", label: "Violet" },
+];
 
-export default function Settings({ theme, accent, viewMode, onTheme, onAccent, onViewMode, onExport, onImport, onClearAll, noteCount }: Props) {
+export default function Settings({
+  theme,
+  accent,
+  viewMode,
+  onTheme,
+  onAccent,
+  onViewMode,
+  onExport,
+  onImport,
+  onClearAll,
+  noteCount,
+}: Props) {
   return (
-    <div className="settings-grid" style={{ paddingBottom: 92 }}>
-      <div className="setting-card">
+    <div className="settings-grid settings-compact" style={{ paddingBottom: 92 }}>
+      <section className="setting-card">
         <div className="setting-card-head">
-          <h3>Appearance</h3>
-          <p>Choose a light or dark theme. Your preference is saved on this device.</p>
-        </div>
-        <div className="setting-control">
-          <div className="segmented segmented-full" role="group" aria-label="Theme">
-            <button className={theme === "light" ? "active" : ""} aria-pressed={theme === "light"} onClick={() => onTheme("light")}>Light</button>
-            <button className={theme === "dark" ? "active" : ""} aria-pressed={theme === "dark"} onClick={() => onTheme("dark")}>Dark</button>
+          <div>
+            <p className="eyebrow">Appearance</p>
+            <h3>Theme & color</h3>
+            <p>Minimal look, saved on this device.</p>
           </div>
         </div>
-      </div>
 
-      <div className="setting-card">
-        <div className="setting-card-head">
-          <h3>Accent color</h3>
-          <p>Pick a highlight color for actions, active states, and progress.</p>
-        </div>
-        <div className="setting-control">
-          <div className="swatches" role="group" aria-label="Accent color">
-            {ACCENTS.map((a) => (
-              <div key={a} className="swatch-wrapper">
-                <button className={`swatch ${a} ${accent === a ? "active" : ""}`} aria-label={`${a} accent`} aria-pressed={accent === a} onClick={() => onAccent(a)} title={a}>
-                  {accent === a && <Icon name="check" size={18} />}
+        <div className="setting-rows">
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Theme</span>
+              <span className="setting-desc">Defaults to device theme until you change it.</span>
+            </div>
+            <div className="setting-row-control">
+              <div className="segmented compact" role="group" aria-label="Theme">
+                <button className={theme === "light" ? "active" : ""} aria-pressed={theme === "light"} onClick={() => onTheme("light")}>
+                  Light
                 </button>
-                <span className="swatch-label">{a[0].toUpperCase() + a.slice(1)}</span>
+                <button className={theme === "dark" ? "active" : ""} aria-pressed={theme === "dark"} onClick={() => onTheme("dark")}>
+                  Dark
+                </button>
               </div>
-            ))}
+            </div>
+          </div>
+
+          <div className="setting-row setting-row-stack">
+            <div className="setting-row-main">
+              <span className="setting-label">Accent color</span>
+              <span className="setting-desc">Used for buttons, highlights, and progress.</span>
+            </div>
+            <div className="setting-row-control">
+              <div className="swatches compact" role="group" aria-label="Accent color">
+                {ACCENTS.map((a) => (
+                  <div key={a.id} className="swatch-wrapper">
+                    <button
+                      className={`swatch ${a.id} ${accent === a.id ? "active" : ""}`}
+                      aria-label={`${a.label} accent`}
+                      aria-pressed={accent === a.id}
+                      onClick={() => onAccent(a.id)}
+                      title={a.label}
+                    >
+                      {accent === a.id && <Icon name="check" size={16} />}
+                    </button>
+                    <span className="swatch-label">{a.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="setting-card">
+      <section className="setting-card">
         <div className="setting-card-head">
-          <h3>Layout</h3>
-          <p>Switch between a visual grid or a compact list for browsing items.</p>
-        </div>
-        <div className="setting-control">
-          <div className="segmented segmented-full" role="group" aria-label="Layout">
-            <button className={viewMode === "grid" ? "active" : ""} aria-pressed={viewMode === "grid"} onClick={() => onViewMode("grid")}>
-              <Icon name="grid" size={16} /><span>Grid</span>
-            </button>
-            <button className={viewMode === "list" ? "active" : ""} aria-pressed={viewMode === "list"} onClick={() => onViewMode("list")}>
-              <Icon name="list" size={16} /><span>List</span>
-            </button>
+          <div>
+            <p className="eyebrow">Layout</p>
+            <h3>Display</h3>
+            <p>Choose how notes are shown on Home.</p>
           </div>
         </div>
-      </div>
+        <div className="setting-rows">
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Default view</span>
+              <span className="setting-desc">List is compact. Grid is more visual.</span>
+            </div>
+            <div className="setting-row-control">
+              <div className="segmented compact" role="group" aria-label="Layout">
+                <button className={viewMode === "list" ? "active" : ""} aria-pressed={viewMode === "list"} onClick={() => onViewMode("list")}>
+                  <Icon name="list" size={15} />
+                  <span>List</span>
+                </button>
+                <button className={viewMode === "grid" ? "active" : ""} aria-pressed={viewMode === "grid"} onClick={() => onViewMode("grid")}>
+                  <Icon name="grid" size={15} />
+                  <span>Grid</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <div className="setting-card">
+      <section className="setting-card">
         <div className="setting-card-head">
-          <h3>Backup & data</h3>
-          <p>Export a local backup or import one. Your notes stay on this device.</p>
+          <div>
+            <p className="eyebrow">Data</p>
+            <h3>Backup & local storage</h3>
+            <p>Your notes stay on this device.</p>
+          </div>
+          <span className="setting-count">{noteCount} item{noteCount === 1 ? "" : "s"}</span>
         </div>
-        <div className="setting-control data-actions">
-          <button className="ghost-btn" onClick={onExport}><Icon name="check" size={16} /><span>Export backup</span></button>
-          <label className="ghost-btn file-btn">
-            <Icon name="plus" size={16} /><span>Import backup</span>
-            <input type="file" accept="application/json,.json" onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.currentTarget.value = ""; }} />
-          </label>
-        </div>
-        <p className="setting-meta">{noteCount} item{noteCount === 1 ? "" : "s"} stored locally.</p>
-        <button className="danger-btn" onClick={onClearAll} style={{ marginTop: 10 }}>Clear all data</button>
-      </div>
+        <div className="setting-rows">
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Export backup</span>
+              <span className="setting-desc">Save a JSON backup file.</span>
+            </div>
+            <div className="setting-row-control">
+              <button className="ghost-btn setting-action-btn" onClick={onExport}>
+                <Icon name="check" size={15} />
+                <span>Export</span>
+              </button>
+            </div>
+          </div>
 
-      <div className="setting-card about-card">
-        <div className="setting-card-head">
-          <h3>About this prototype</h3>
-          <p>
-            NoteCheck focuses on the essentials: notes, checklists, search, pinning, local persistence,
-            scheduling, and theme/accent customization. The plan in README covers the full roadmap.
-          </p>
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Import backup</span>
+              <span className="setting-desc">Merge or restore from a backup.</span>
+            </div>
+            <div className="setting-row-control">
+              <label className="ghost-btn setting-action-btn file-btn">
+                <Icon name="plus" size={15} />
+                <span>Import</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onImport(f);
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label danger-text">Clear all data</span>
+              <span className="setting-desc">Removes local notes from this device.</span>
+            </div>
+            <div className="setting-row-control">
+              <button className="danger-btn setting-action-btn" onClick={onClearAll}>
+                Clear
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <section className="setting-card about-card">
+        <div className="setting-card-head" style={{ marginBottom: 0 }}>
+          <div>
+            <p className="eyebrow">About</p>
+            <h3>NoteCheck</h3>
+            <p>Local-first notes & checklists. No account, no cloud sync.</p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
