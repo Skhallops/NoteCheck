@@ -734,12 +734,13 @@ a { color: var(--accent-strong); }
 
 .check-item {
   display: grid;
-  grid-template-columns: 30px 30px minmax(0, 1fr) 34px;
+  grid-template-columns: 28px 28px minmax(0, 1fr) 34px;
   align-items: center;
   gap: 2px;
   min-height: 44px;
   padding: 0;
   min-width: 0;
+  width: 100%;
 }
 .card-check.check-item,
 .checklist-editor .card-check.check-item {
@@ -747,6 +748,7 @@ a { color: var(--accent-strong); }
   gap: 8px;
 }
 
+.check-item .icon-btn { width: 34px; height: 34px; min-width:34px; border:0; background:transparent; color: var(--text-muted); padding:0; }
 .check-item input[type="checkbox"] {
   width: 22px;
   height: 22px;
@@ -1161,7 +1163,7 @@ a { color: var(--accent-strong); }
   line-height: 1.52;
 }
 
-.setting-control { min-width: 0; }
+.setting-control { min-width: 0; max-width:100%; display:flex; flex-wrap:wrap; gap:8px; }
 
 .swatches {
   display: flex;
@@ -1696,7 +1698,7 @@ a { color: var(--accent-strong); }
 .note-title-btn { cursor: inherit; }
 .toolbar-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .toolbar-row .chip-row { flex: 1; min-width: 0; }
-.sort-control { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--text-muted); font-size: 13px; font-weight: 650; }
+.sort-control { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 160px; min-width: 0; color: var(--text-muted); font-size: 13px; font-weight: 650; }
 .sort-control select { min-height: 40px; padding: 0 34px 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); color: var(--text); font-size: 13px; width:100%; max-width:100%; min-width:0; box-sizing:border-box; appearance:none; background-image:
     linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
     linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
@@ -1998,7 +2000,7 @@ img, svg, video { max-width: 100%; }
 
 
 /* ===== GUI v0.2 planner refresh ===== */
-.summary-row { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.summary-row { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; width:100%; min-width:0; max-width:100%; }
 .summary-card { appearance:none; text-align:left; border:1px solid var(--border); background: linear-gradient(180deg, var(--bg-elev), var(--bg-soft)); border-radius: 16px; padding: 14px; box-shadow: var(--shadow-sm); cursor:pointer; min-width:0; }
 .summary-card:hover { box-shadow: var(--shadow); }
 .summary-card.is-active { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); box-shadow: 0 0 0 3px var(--accent-soft); }
