@@ -31,8 +31,12 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const pointerStartY = useRef(0);
+  const pointerStartX = useRef(0);
+  const activePointerId = useRef<number | null>(null);
+  const activeHandleEl = useRef<HTMLElement | null>(null);
   const dragIdRef = useRef<string | null>(null);
   const dragOverRef = useRef<string | null>(null);
+  const touchBlockerRef = useRef<((e: TouchEvent) => void) | null>(null);
   const noteRef = useRef(note);
   noteRef.current = note;
 
@@ -100,6 +104,35 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
+  // Lock background scroll while modal is open (mobile).
+  // Uses a ref-count so closing one modal doesn't unlock another still-open modal.
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const n = Number(body.dataset.modalLocks || "0");
+    if (n === 0) {
+      body.dataset.modalPrevOverflow = body.style.overflow;
+      body.dataset.modalPrevTouchAction = body.style.touchAction;
+      body.dataset.modalPrevHtmlOverflow = html.style.overflow;
+      body.style.overflow = "hidden";
+      body.style.touchAction = "manipulation";
+      html.style.overflow = "hidden";
+    }
+    body.dataset.modalLocks = String(n + 1);
+    return () => {
+      const next = Math.max(0, Number(body.dataset.modalLocks || "1") - 1);
+      body.dataset.modalLocks = String(next);
+      if (next === 0) {
+        body.style.overflow = body.dataset.modalPrevOverflow || "";
+        body.style.touchAction = body.dataset.modalPrevTouchAction || "";
+        html.style.overflow = body.dataset.modalPrevHtmlOverflow || "";
+        delete body.dataset.modalPrevOverflow;
+        delete body.dataset.modalPrevTouchAction;
+        delete body.dataset.modalPrevHtmlOverflow;
+      }
+    };
+  }, []);
+
   useEffect(() => () => { if (longPressTimer.current) window.clearTimeout(longPressTimer.current); }, []);
 
   const confirmDelete = () => {
@@ -140,6 +173,18 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
         onChange({ ...noteRef.current, items: next });
       }
     }
+    if (touchBlockerRef.current) {
+      window.removeEventListener("touchmove", touchBlockerRef.current);
+      touchBlockerRef.current = null;
+    }
+    if (activeHandleEl.current && activePointerId.current != null) {
+      try {
+        activeHandleEl.current.releasePointerCapture(activePointerId.current);
+        activeHandleEl.current.style.touchAction = "";
+      } catch {}
+    }
+    activePointerId.current = null;
+    activeHandleEl.current = null;
     dragIdRef.current = null;
     dragOverRef.current = null;
     setDragId(null);
@@ -147,8 +192,10 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   };
 
   useEffect(() => {
-    if (!dragId) return;
     const onMove = (e: PointerEvent) => {
+      if (!dragIdRef.current) return;
+      // Prevent page/modal scroll while actively reordering an item.
+      if (e.cancelable) e.preventDefault();
       const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-item-id]");
       const overId = el?.dataset.itemId || null;
       if (overId && overId !== dragOverRef.current) {
@@ -156,43 +203,90 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
         setDragOverId(overId);
       }
     };
-    const onUp = () => finishDrag();
-    window.addEventListener("pointermove", onMove);
+    const onUp = () => {
+      if (dragIdRef.current || longPressTimer.current) finishDrag();
+      else {
+        if (activeHandleEl.current && activePointerId.current != null) {
+          try { activeHandleEl.current.releasePointerCapture(activePointerId.current); } catch {}
+        }
+        activePointerId.current = null;
+        activeHandleEl.current = null;
+      }
+    };
+    // Keep pointer listeners always attached so a released press before activation
+    // can't leave a stale long-press timer behind. Touch scroll is blocked only
+    // during active drag via an imperatively-added non-passive touchmove listener.
+    window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
+      if (touchBlockerRef.current) {
+        window.removeEventListener("touchmove", touchBlockerRef.current);
+        touchBlockerRef.current = null;
+      }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dragId]);
+  }, []);
 
-  const startLongPress = (id: string, y: number) => {
-    pointerStartY.current = y;
+  const startLongPress = (id: string, e: ReactPointerEvent<HTMLButtonElement>) => {
+    pointerStartY.current = e.clientY;
+    pointerStartX.current = e.clientX;
+    activePointerId.current = e.pointerId;
+    activeHandleEl.current = e.currentTarget as HTMLElement;
     if (longPressTimer.current) window.clearTimeout(longPressTimer.current);
     longPressTimer.current = window.setTimeout(() => {
+      // Ignore stale timers (pointer already released/moved/canceled).
+      if (activePointerId.current !== e.pointerId) return;
       dragIdRef.current = id;
       dragOverRef.current = id;
       setDragId(id);
       setDragOverId(id);
+      // Block scrolling only while an actual reorder drag is active.
+      if (!touchBlockerRef.current) {
+        const preventTouchScroll = (ev: TouchEvent) => {
+          if (dragIdRef.current && ev.cancelable) ev.preventDefault();
+        };
+        touchBlockerRef.current = preventTouchScroll;
+        window.addEventListener("touchmove", preventTouchScroll, { passive: false });
+      }
+      // Capture only after long-press activates so normal scrolling still works.
+      if (activeHandleEl.current && activePointerId.current != null) {
+        try {
+          activeHandleEl.current.style.touchAction = "none";
+          activeHandleEl.current.setPointerCapture(activePointerId.current);
+        } catch {}
+      }
       if (navigator.vibrate) navigator.vibrate(10);
     }, 320);
   };
 
   const onHandlePointerDown = (id: string, e: ReactPointerEvent<HTMLButtonElement>) => {
+    // Only primary pointer; allow native scroll until long-press activates.
+    if (e.button !== 0) return;
     e.stopPropagation();
-    e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    startLongPress(id, e.clientY);
+    startLongPress(id, e);
   };
   const onHandlePointerMove = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!dragIdRef.current) {
-      if (Math.abs(e.clientY - pointerStartY.current) > 8) cancelLongPress();
+    if (dragIdRef.current) {
+      e.preventDefault();
       return;
     }
+    const dy = Math.abs(e.clientY - pointerStartY.current);
+    const dx = Math.abs(e.clientX - pointerStartX.current);
+    if (dy > 8 || dx > 8) cancelLongPress();
   };
   const onHandlePointerEnd = () => {
+    if (activeHandleEl.current && activePointerId.current != null) {
+      try {
+        activeHandleEl.current.releasePointerCapture(activePointerId.current);
+        activeHandleEl.current.style.touchAction = "";
+      } catch {}
+    }
+    activePointerId.current = null;
+    activeHandleEl.current = null;
     if (dragIdRef.current) finishDrag();
     else cancelLongPress();
   };

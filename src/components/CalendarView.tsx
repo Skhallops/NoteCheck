@@ -42,6 +42,35 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedDate]);
 
+  // Lock background scroll while day popup is open (mobile).
+  useEffect(() => {
+    if (!selectedDate) return;
+    const body = document.body;
+    const html = document.documentElement;
+    const n = Number(body.dataset.modalLocks || "0");
+    if (n === 0) {
+      body.dataset.modalPrevOverflow = body.style.overflow;
+      body.dataset.modalPrevTouchAction = body.style.touchAction;
+      body.dataset.modalPrevHtmlOverflow = html.style.overflow;
+      body.style.overflow = "hidden";
+      body.style.touchAction = "manipulation";
+      html.style.overflow = "hidden";
+    }
+    body.dataset.modalLocks = String(n + 1);
+    return () => {
+      const next = Math.max(0, Number(body.dataset.modalLocks || "1") - 1);
+      body.dataset.modalLocks = String(next);
+      if (next === 0) {
+        body.style.overflow = body.dataset.modalPrevOverflow || "";
+        body.style.touchAction = body.dataset.modalPrevTouchAction || "";
+        html.style.overflow = body.dataset.modalPrevHtmlOverflow || "";
+        delete body.dataset.modalPrevOverflow;
+        delete body.dataset.modalPrevTouchAction;
+        delete body.dataset.modalPrevHtmlOverflow;
+      }
+    };
+  }, [selectedDate]);
+
   return (
     <section className="section" aria-label="Calendar">
       <div className="calendar panel">
