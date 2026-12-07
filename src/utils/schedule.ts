@@ -95,9 +95,22 @@ function formatCustomDays(days: number[]): string {
 export function formatSchedule(schedule?: Schedule | null): string {
   if (!schedule?.date || !isValidDateKey(schedule.date)) return "No schedule";
   const d = parseDateKey(schedule.date);
-  const dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    const dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const rep = schedule.repeat && schedule.repeat !== "none"
-    ? ` · ${schedule.repeat === "custom" ? formatCustomDays(schedule.daysOfWeek || []) : schedule.repeat}`
+    ? ` ? ${schedule.repeat === "custom" ? formatCustomDays(schedule.daysOfWeek || []) : schedule.repeat}`
     : "";
   return `${dateLabel}${rep}`;
+}
+
+export function scheduleStatus(schedule: Schedule | null | undefined, todayKey = toDateKey(new Date())): "none" | "overdue" | "today" | "upcoming" {
+  if (!schedule?.date || !isValidDateKey(schedule.date)) return "none";
+  const start = schedule.date;
+  const end = isValidDateKey(schedule.endDate) && schedule.endDate >= start ? schedule.endDate : undefined;
+  if (occursOnDate(schedule, todayKey)) return "today";
+  if (end && todayKey > end) return "none";
+  if ((schedule.repeat || "none") === "none") {
+    return start < todayKey ? "overdue" : "upcoming";
+  }
+  if (start > todayKey) return "upcoming";
+  return "upcoming";
 }

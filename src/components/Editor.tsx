@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { ChecklistItem, Note, NoteType, RepeatRule } from "../types";
+import { ChecklistItem, Note, NoteColor, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 import { normalizeDays, toDateKey } from "../utils/schedule";
 import Icon from "./Icon";
@@ -22,6 +22,14 @@ const DAY_OPTIONS: { value: number; label: string; long: string }[] = [
   { value: 4, label: "T", long: "Thursday" },
   { value: 5, label: "F", long: "Friday" },
   { value: 6, label: "S", long: "Saturday" },
+];
+const COLORS: { value: NoteColor; label: string }[] = [
+  { value: "blue", label: "Blue" },
+  { value: "green", label: "Green" },
+  { value: "amber", label: "Amber" },
+  { value: "rose", label: "Rose" },
+  { value: "violet", label: "Violet" },
+  { value: "slate", label: "Slate" },
 ];
 
 export default function Editor({ note, isNew, onChange, onSave, onCancel, onDelete }: Props) {
@@ -316,6 +324,23 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
           <div className="field">
             <label htmlFor="title">Title</label>
             <input id="title" type="text" value={note.title} onChange={(e) => set({ title: e.target.value })} placeholder={note.type === "checklist" ? "Checklist name" : "Note title"} autoFocus />
+          </div>
+
+          <div className="field">
+            <span className="field-label">Color label</span>
+            <div className="color-picker" role="group" aria-label="Note color">
+              {COLORS.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  className={`color-dot color-${c.value} ${note.color === c.value ? "active" : ""}`}
+                  aria-label={c.label}
+                  aria-pressed={note.color === c.value}
+                  title={c.label}
+                  onClick={() => set({ color: c.value })}
+                />
+              ))}
+            </div>
           </div>
 
           {note.type === "note" ? (

@@ -1,4 +1,4 @@
-﻿import { Note } from "../types";
+import { Note } from "../types";
 
 const now = Date.now();
 const iso = (offsetMinutes: number) => new Date(now - offsetMinutes * 60 * 1000).toISOString();
@@ -15,10 +15,11 @@ export const seedNotes: Note[] = [
     title: "Product ideas",
     type: "note",
     content:
-      "Keep capture fast and calm.\n\n- One-tap quick note\n- Swipe actions for organize\n- Accent color presets with contrast guardrails",
+      "Keep capture fast and calm.\n\n- One-tap quick note\n- Clear day planning\n- Accent color presets with contrast guardrails",
     items: [],
     tags: ["work", "ideas"],
     pinned: true,
+    color: "blue",
     schedule: null,
     createdAt: iso(60 * 24),
     updatedAt: iso(25),
@@ -36,8 +37,9 @@ export const seedNotes: Note[] = [
     ],
     tags: ["personal"],
     pinned: true,
+    color: "green",
     schedule: { date: ymd(0), repeat: "weekly" },
-    createdAt: iso(60 * 30),
+    createdAt: iso(60 * 24 * 2),
     updatedAt: iso(90),
   },
   {
@@ -45,43 +47,30 @@ export const seedNotes: Note[] = [
     title: "Meeting notes",
     type: "note",
     content:
-      "Design review takeaways:\n- Prioritize quick capture and readability\n- Dark mode needs layered surfaces, not pure inversion\n- Keep customization behind clear presets",
+      "Design review decisions:\n- Keep bottom nav to 3 tabs\n- Use softer card surfaces\n- Prioritize readability over decoration",
     items: [],
     tags: ["work"],
     pinned: false,
-    schedule: null,
-    createdAt: iso(60 * 48),
-    updatedAt: iso(60 * 5),
+    color: "amber",
+    schedule: { date: ymd(1), repeat: "none" },
+    createdAt: iso(60 * 24 * 4),
+    updatedAt: iso(60 * 8),
   },
   {
     id: "n4",
-    title: "Weekend reset",
+    title: "Weekend plan",
     type: "checklist",
     content: "",
     items: [
-      { id: "i5", text: "Tidy desk", done: false },
-      { id: "i6", text: "Plan next week", done: false },
-      { id: "i7", text: "Backup photos", done: true },
+      { id: "i5", text: "Laundry", done: false },
+      { id: "i6", text: "Gym", done: false },
+      { id: "i7", text: "Call family", done: false },
     ],
-    tags: ["personal", "routine"],
+    tags: ["personal", "weekend"],
     pinned: false,
-    schedule: { date: ymd(2), repeat: "custom", daysOfWeek: [0, 6] },
-    createdAt: iso(60 * 72),
-    updatedAt: iso(60 * 20),
-  },
-  {
-    id: "n5",
-    title: "Daily standup prep",
-    type: "checklist",
-    content: "",
-    items: [
-      { id: "i8", text: "Review yesterday", done: false },
-      { id: "i9", text: "Set top 3 priorities", done: false },
-    ],
-    tags: ["work", "routine"],
-    pinned: false,
-    schedule: { date: ymd(0), repeat: "weekdays" },
-    createdAt: iso(60 * 12),
-    updatedAt: iso(60 * 2),
+    color: "rose",
+    schedule: { date: ymd(3), repeat: "custom", daysOfWeek: [6, 0] },
+    createdAt: iso(60 * 24 * 5),
+    updatedAt: iso(60 * 24),
   },
 ];

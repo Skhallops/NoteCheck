@@ -13,7 +13,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(() => toDateKey(new Date()));
 
   const cells = useMemo(() => {
     const first = startOfMonth(month);
@@ -30,46 +30,11 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const activeSelected = selectedNotes.filter(isActiveChecklist);
   const otherSelected = selectedNotes.filter((n) => !isActiveChecklist(n));
   const todayKey = toDateKey(new Date());
+  const selectedLabel = selectedDate ? parseDisplayDate(selectedDate) : "";
 
-  useEffect(() => {
-    if (!selectedDate) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (document.querySelector(".editor-modal")) return;
-      setSelectedDate(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedDate]);
 
-  // Lock background scroll while day popup is open (mobile).
-  useEffect(() => {
-    if (!selectedDate) return;
-    const body = document.body;
-    const html = document.documentElement;
-    const n = Number(body.dataset.modalLocks || "0");
-    if (n === 0) {
-      body.dataset.modalPrevOverflow = body.style.overflow;
-      body.dataset.modalPrevTouchAction = body.style.touchAction;
-      body.dataset.modalPrevHtmlOverflow = html.style.overflow;
-      body.style.overflow = "hidden";
-      body.style.touchAction = "manipulation";
-      html.style.overflow = "hidden";
-    }
-    body.dataset.modalLocks = String(n + 1);
-    return () => {
-      const next = Math.max(0, Number(body.dataset.modalLocks || "1") - 1);
-      body.dataset.modalLocks = String(next);
-      if (next === 0) {
-        body.style.overflow = body.dataset.modalPrevOverflow || "";
-        body.style.touchAction = body.dataset.modalPrevTouchAction || "";
-        html.style.overflow = body.dataset.modalPrevHtmlOverflow || "";
-        delete body.dataset.modalPrevOverflow;
-        delete body.dataset.modalPrevTouchAction;
-        delete body.dataset.modalPrevHtmlOverflow;
-      }
-    };
-  }, [selectedDate]);
+
+
 
   return (
     <section className="section" aria-label="Calendar">
@@ -137,42 +102,35 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
         </div>
       </div>
 
-      {selectedDate && (
-        <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setSelectedDate(null)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={`Schedule for ${parseDisplayDate(selectedDate)}`}>
-            <div className="modal-header">
-              <div>
-                <p className="eyebrow">Scheduled day</p>
-                <h2>{parseDisplayDate(selectedDate)}</h2>
-              </div>
-              <button className="icon-btn" onClick={() => setSelectedDate(null)} aria-label="Close">
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-            <div className="modal-body day-popup-body">
-              <div className="day-popup-head">
-                <p className="page-subtitle">Scheduled items for this day.</p>
-                <button className="primary-btn" onClick={() => { onAddForDate(selectedDate); setSelectedDate(null); }}>
-                  <Icon name="plus" size={16} />
-                  <span>Add</span>
-                </button>
-              </div>
-
-              {selectedNotes.length === 0 ? (
-                <div className="empty">
-                  <strong>No items scheduled</strong>
-                  <span>Add a note or checklist for this day.</span>
-                </div>
-              ) : (
-                <>
-                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={(n) => { onEdit(n); setSelectedDate(null); }} />}
-                  {otherSelected.length > 0 && <DayGroup title="Other scheduled items" notes={otherSelected} onEdit={(n) => { onEdit(n); setSelectedDate(null); }} />}
-                </>
-              )}
-            </div>
+      <div className="agenda panel" aria-label="Day agenda">
+        <div className="agenda-head">
+          <div>
+            <p className="eyebrow">Day agenda</p>
+            <h3>{selectedDate ? selectedLabel : "Select a day"}</h3>
+            <p className="page-subtitle">{selectedDate ? `${selectedNotes.length} scheduled item${selectedNotes.length === 1 ? "" : "s"}` : "Tap a date to see scheduled items."}</p>
           </div>
+          {selectedDate && (
+            <button className="primary-btn" onClick={() => onAddForDate(selectedDate)}>
+              <Icon name="plus" size={16} />
+              <span>Add</span>
+            </button>
+          )}
         </div>
-      )}
+
+        {!selectedDate ? (
+          <div className="empty compact-empty"><strong>Pick a day</strong><span>Your agenda will appear here.</span></div>
+        ) : selectedNotes.length === 0 ? (
+          <div className="empty compact-empty">
+            <strong>No items scheduled</strong>
+            <span>Add a note or checklist for this day.</span>
+          </div>
+        ) : (
+          <div className="agenda-groups">
+            {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={(n) => { onEdit(n); }} />}
+            {otherSelected.length > 0 && <DayGroup title="Other scheduled items" notes={otherSelected} onEdit={(n) => { onEdit(n); }} />}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

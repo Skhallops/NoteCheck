@@ -5,12 +5,15 @@ import Icon, { type IconName } from "./components/Icon";
 import Settings from "./components/Settings";
 import { seedNotes } from "./data/seed";
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
-import { AccentColor, Note, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
+import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 import { uid } from "./utils/id";
-import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, toDateKey } from "./utils/schedule";
+import { formatSchedule, isActiveChecklist, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
 
 type Filter = "all" | "today" | "notes" | "checklists" | "pinned";
 type SortMode = "updated" | "created" | "title";
+type HomeSection = { key: string; title: string; subtitle?: string; items: Note[] };
+
+const NOTE_COLORS: NoteColor[] = ["blue", "green", "amber", "rose", "violet", "slate"];
 
 function formatDate(iso: string) {
   const d = new Date(iso);
@@ -19,7 +22,8 @@ function formatDate(iso: string) {
 }
 
 function createNote(type: NoteType, schedule?: Schedule | null): Note {
-  const now = new Date().toISOString(); // local midnight reset handled by schedule date (no time)
+  const now = new Date().toISOString();
+  const color = NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)];
   return {
     id: uid("note"),
     title: "",
@@ -28,6 +32,7 @@ function createNote(type: NoteType, schedule?: Schedule | null): Note {
     items: type === "checklist" ? [{ id: uid("item"), text: "", done: false }] : [],
     tags: [],
     pinned: false,
+    color,
     schedule: schedule ?? null,
     createdAt: now,
     updatedAt: now,
@@ -53,6 +58,7 @@ function migrateNote(n: any): Note {
         ...(endDate ? { endDate } : {}),
       }
     : null;
+  const color = NOTE_COLORS.includes(src.color) ? src.color : NOTE_COLORS[0];
   return {
     id: typeof src.id === "string" && src.id ? src.id : uid("note"),
     title: typeof src.title === "string" ? src.title : "",
@@ -63,6 +69,7 @@ function migrateNote(n: any): Note {
       : [],
     tags,
     pinned: !!src.pinned,
+    color,
     schedule,
     createdAt: typeof src.createdAt === "string" ? src.createdAt : new Date().toISOString(),
     updatedAt: typeof src.updatedAt === "string" ? src.updatedAt : new Date().toISOString(),
@@ -88,6 +95,7 @@ function normalize(note: Note): Note {
     content: note.content.trim(),
     tags: Array.from(new Set(note.tags.map((t) => t.trim()).filter(Boolean))),
     items: note.items.map((i) => ({ ...i, text: i.text.trim() })).filter((i) => i.text.length > 0),
+    color: NOTE_COLORS.includes(note.color as NoteColor) ? note.color : "blue",
     schedule,
     updatedAt: new Date().toISOString(),
   };
@@ -99,11 +107,38 @@ function isMeaningful(note: Note) {
 
 function preview(note: Note) {
   if (note.type === "checklist") {
-    const done = note.items.filter((i) => i.done).length;
-    const remaining = note.items.filter((i) => !i.done).slice(0, 3).map((i) => `- ${i.text}`);
-    return [done + "/" + note.items.length + " completed", ...remaining].filter(Boolean).join("\n");
+    const remaining = note.items.filter((i) => !i.done).slice(0, 2).map((i) => i.text);
+    if (remaining.length > 0) return remaining.join(" ? ");
+    if (note.items.length > 0) return "All items completed";
+    return "No checklist items yet";
   }
   return note.content || "No content yet";
+}
+
+function checklistProgress(note: Note) {
+  const total = note.items.length;
+  const done = note.items.filter((i) => i.done).length;
+  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+  return { total, done, pct };
+}
+
+function isOverdue(note: Note, today: string) {
+  return scheduleStatus(note.schedule, today) === "overdue" && !isActiveChecklist(note) ? false : scheduleStatus(note.schedule, today) === "overdue";
+}
+
+function isDueToday(note: Note, today: string) {
+  return occursOnDate(note.schedule, today);
+}
+
+function relativeDayLabel(dateKey: string, today: string) {
+  if (!isValidDateKey(dateKey)) return "";
+  const d = new Date(dateKey + "T00:00:00");
+  const t = new Date(today + "T00:00:00");
+  const diff = Math.round((d.getTime() - t.getTime()) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (diff === -1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 export default function App() {
@@ -145,6 +180,8 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [notice]);
 
+  const today = toDateKey(new Date());
+
   const visibleNotes = useMemo(() => {
     const q = query.toLowerCase().trim();
     return notes
@@ -152,28 +189,58 @@ export default function App() {
         if (filter === "notes" && n.type !== "note") return false;
         if (filter === "checklists" && n.type !== "checklist") return false;
         if (filter === "pinned" && !n.pinned) return false;
-        if (filter === "today") { const today = toDateKey(new Date()); if (!occursOnDate(n.schedule, today)) return false; }
+        if (filter === "today") { if (!occursOnDate(n.schedule, today)) return false; }
         if (!q) return true;
         const haystack = [n.title, n.content, n.tags.join(" "), n.items.map((i) => i.text).join(" "), n.schedule?.date || "", n.schedule?.repeat || ""].join(" ").toLowerCase();
         return haystack.includes(q);
       })
       .sort((a, b) => {
-        if (Number(b.pinned) !== Number(a.pinned)) return Number(b.pinned) - Number(a.pinned);
         if (sortMode === "title") return (a.title || "Untitled").localeCompare(b.title || "Untitled") || +new Date(b.updatedAt) - +new Date(a.updatedAt);
         if (sortMode === "created") return +new Date(b.createdAt) - +new Date(a.createdAt);
         return +new Date(b.updatedAt) - +new Date(a.updatedAt);
       });
-  }, [notes, filter, query, sortMode]);
+  }, [notes, filter, query, sortMode, today]);
 
   const stats = useMemo(() => {
     const checklists = notes.filter((n) => n.type === "checklist");
     const items = checklists.flatMap((n) => n.items);
+    const overdue = notes.filter((n) => isOverdue(n, today)).length;
+    const dueToday = notes.filter((n) => isDueToday(n, today)).length;
     return {
-      notes: notes.length,
+      total: notes.length,
       pinned: notes.filter((n) => n.pinned).length,
       done: items.filter((i) => i.done).length,
+      overdue,
+      dueToday,
     };
-  }, [notes]);
+  }, [notes, today]);
+
+  const homeSections = useMemo<HomeSection[]>(() => {
+    const q = query.trim();
+    const useSections = !q && filter === "all" && sortMode === "updated";
+    if (!useSections) return [{ key: "results", title: q || filter !== "all" ? "Results" : "Recent", subtitle: `${visibleNotes.length} item${visibleNotes.length !== 1 ? "s" : ""}`, items: visibleNotes }];
+
+    const overdue: Note[] = [];
+    const todayItems: Note[] = [];
+    const upcoming: Note[] = [];
+    const pinned: Note[] = [];
+    const others: Note[] = [];
+    for (const n of visibleNotes) {
+      const status = scheduleStatus(n.schedule, today);
+      if (status === "overdue") overdue.push(n);
+      else if (status === "today") todayItems.push(n);
+      else if (status === "upcoming") upcoming.push(n);
+      else if (n.pinned) pinned.push(n);
+      else others.push(n);
+    }
+    const sections: HomeSection[] = [];
+    if (overdue.length) sections.push({ key: "overdue", title: "Overdue", subtitle: "Needs attention", items: overdue });
+    if (todayItems.length) sections.push({ key: "today", title: "Today", subtitle: "Scheduled for today", items: todayItems });
+    if (upcoming.length) sections.push({ key: "upcoming", title: "Upcoming", subtitle: "Planned ahead", items: upcoming });
+    if (pinned.length) sections.push({ key: "pinned", title: "Pinned", subtitle: "Quick access", items: pinned });
+    if (others.length) sections.push({ key: "notes", title: "Notes", subtitle: "Everything else", items: others });
+    return sections.length ? sections : [{ key: "empty", title: "Recent", subtitle: "0 items", items: [] }];
+  }, [visibleNotes, query, filter, sortMode, today]);
 
   const openNew = (type: NoteType = "note", schedule?: Schedule | null) => {
     setEditing(createNote(type, schedule));
@@ -294,10 +361,11 @@ export default function App() {
     }
   };
 
-  const activeTitle = tab === "home" ? "Your notes" : tab === "calendar" ? "Calendar" : "Settings";
+  const activeTitle = tab === "home" ? "Today" : tab === "calendar" ? "Calendar" : "Settings";
+  const todayLabel = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const activeSubtitle =
     tab === "home"
-      ? "Capture ideas and organize what matters."
+      ? `${todayLabel} ? Stay on top of your day.`
       : tab === "calendar"
         ? "Plan checklists by day and keep routines on track."
         : "Make the app feel like yours.";
@@ -344,6 +412,7 @@ export default function App() {
           </div>
         </div>
         <div className="page-head">
+          <p className="eyebrow">{tab === "home" ? "Your planner" : tab === "calendar" ? "Schedule" : "Preferences"}</p>
           <h1 className="page-title">{activeTitle}</h1>
           <p className="page-subtitle">{activeSubtitle}</p>
         </div>
@@ -351,10 +420,19 @@ export default function App() {
 
       {tab === "home" && (
         <>
-          <div className="stat-row" role="group" aria-label="Overview">
-            <div className="stat"><div className="value">{stats.notes}</div><div className="label">Total items</div></div>
-            <div className="stat"><div className="value">{stats.pinned}</div><div className="label">Pinned</div></div>
-            <div className="stat"><div className="value">{stats.done}</div><div className="label">Tasks done</div></div>
+          <div className="summary-row" role="group" aria-label="Overview">
+            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} onClick={() => setFilter('today')}>
+              <div className="summary-value warn">{stats.overdue}</div>
+              <div className="summary-label">Overdue</div>
+            </button>
+            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} onClick={() => setFilter('today')}>
+              <div className="summary-value accent">{stats.dueToday}</div>
+              <div className="summary-label">Due today</div>
+            </button>
+            <button className="summary-card" onClick={() => { setFilter('all'); setQuery(''); }}>
+              <div className="summary-value ok">{stats.done}</div>
+              <div className="summary-label">Tasks done</div>
+            </button>
           </div>
 
           <div className="toolbar">
@@ -419,12 +497,6 @@ export default function App() {
         />
       ) : (
         <section className="section" aria-labelledby="recent-title">
-          <div className="section-header">
-            <div>
-              <h2 id="recent-title">Recent</h2>
-              <p>{visibleNotes.length} item{visibleNotes.length !== 1 ? "s" : ""}</p>
-            </div>
-          </div>
           {visibleNotes.length === 0 ? (
             <div className="empty">
               <strong>{notes.length === 0 ? "No notes yet" : "No items found"}</strong>
@@ -436,74 +508,114 @@ export default function App() {
               ) : null}
             </div>
           ) : (
-            <div className={`notes-grid ${viewMode === "list" ? "list" : ""}`}>
-              {visibleNotes.map((note) => (
-                <article
-                  key={note.id}
-                  className={`note-card ${viewMode === "list" ? "list-card" : ""}`}
-                  onClick={() => openEdit(note)}
-                  onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEdit(note); } }}
-                  role="button"
-                  tabIndex={0}
-                >
-                  {viewMode === "list" && (
-                    <div className={`list-mark ${note.type === "checklist" ? "checklist" : ""}`} aria-hidden="true">
-                      <Icon name={note.type === "checklist" ? "checklist" : "note"} size={18} />
+            <div className="home-sections">
+              {homeSections.map((section) => (
+                <div key={section.key} className="home-section">
+                  <div className="section-header">
+                    <div>
+                      <h2 id={section.key === "today" ? "recent-title" : undefined}>{section.title}</h2>
+                      <p>{section.subtitle || `${section.items.length} item${section.items.length !== 1 ? "s" : ""}`}</p>
                     </div>
-                  )}
-                  <div className="note-card-header">
-                    <div className="note-card-title">
-                      <h3>
-                        <span className="note-title-btn">
-                          {note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note")}
-                        </span>
-                      </h3>
-                      <div className="note-meta">
-                        <span className={`badge ${note.type === "checklist" ? "accent" : ""}`}>{note.type}</span>
-                        <span>Updated {formatDate(note.updatedAt)}</span>
-                        {note.schedule?.date && <span className="badge">{formatSchedule(note.schedule)}</span>}
-                      </div>
-                    </div>
-                    <div className="card-actions">
-                      <button
-                        className="pin-btn"
-                        aria-label="Duplicate item"
-                        onClick={(e) => { e.stopPropagation(); duplicateNote(note.id); }}
-                        title="Duplicate"
-                      >
-                        <Icon name="copy" size={18} />
-                      </button>
-                      <button
-                        className={`pin-btn ${note.pinned ? "is-pinned" : ""}`}
-                        aria-label={note.pinned ? "Unpin item" : "Pin item"}
-                        aria-pressed={note.pinned}
-                        onClick={(e) => { e.stopPropagation(); togglePin(note.id); }}
-                      >
-                        <Icon name={note.pinned ? "star-filled" : "star"} size={20} />
-                      </button>
-                    </div>
+                    {section.key === "overdue" && <span className="section-pill warn">Action needed</span>}
+                    {section.key === "today" && <span className="section-pill accent">Today</span>}
                   </div>
-                  <p className="note-preview">{preview(note)}</p>
-                  {note.type === "checklist" && note.items.length > 0 && (
-                    <div className="checklist-editor card-checklist" onClick={(e) => e.stopPropagation()}>
-                      {note.items.slice(0, 3).map((item) => (
-                        <label key={item.id} className={`check-item card-check ${item.done ? "done" : ""}`}>
-                          <input
-                            type="checkbox"
-                            checked={item.done}
-                            onChange={() => toggleChecklistItem(note.id, item.id)}
-                            aria-label={`Toggle ${item.text || "item"}`}
-                          />
-                          <span className="card-check-text">{item.text}</span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  <div className="note-card-footer">
-                    <div className="tags">{note.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
-                    {note.pinned && <span className="pin"><Icon name="star-filled" size={12} /> Pinned</span>}
+                  <div className={`notes-grid ${viewMode === "list" ? "list" : ""}`}>
+                    {section.items.map((note) => {
+                      const prog = checklistProgress(note);
+                      const status = scheduleStatus(note.schedule, today);
+                      const statusLabel = status === "today" ? "Today" : status === "overdue" ? "Overdue" : status === "upcoming" ? (note.schedule?.date ? relativeDayLabel(note.schedule.date, today) : "Upcoming") : null;
+                      return (
+                        <article
+                          key={note.id}
+                          className={`note-card ${viewMode === "list" ? "list-card" : ""} color-${note.color || "blue"}`}
+                          onClick={() => openEdit(note)}
+                          onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEdit(note); } }}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          <div className={`card-accent color-${note.color || "blue"}`} aria-hidden="true" />
+                          {viewMode === "list" && (
+                            <div className={`list-mark ${note.type === "checklist" ? "checklist" : ""}`} aria-hidden="true">
+                              <Icon name={note.type === "checklist" ? "checklist" : "note"} size={18} />
+                            </div>
+                          )}
+                          <div className="note-card-main">
+                            <div className="note-card-header">
+                              <div className="note-card-title">
+                                <h3>
+                                  <span className="note-title-btn">
+                                    {note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note")}
+                                  </span>
+                                </h3>
+                                <div className="note-meta">
+                                  <span className={`badge ${note.type === "checklist" ? "accent" : ""}`}>{note.type}</span>
+                                  {statusLabel && <span className={`badge ${status === "overdue" ? "warn" : status === "today" ? "accent" : ""}`}>{statusLabel}</span>}
+                                  {note.schedule?.date && <span className="meta-muted">{formatSchedule(note.schedule)}</span>}
+                                </div>
+                              </div>
+                              <div className="card-actions">
+                                <button
+                                  className="pin-btn"
+                                  aria-label="Duplicate item"
+                                  onClick={(e) => { e.stopPropagation(); duplicateNote(note.id); }}
+                                  title="Duplicate"
+                                >
+                                  <Icon name="copy" size={18} />
+                                </button>
+                                <button
+                                  className={`pin-btn ${note.pinned ? "is-pinned" : ""}`}
+                                  aria-label={note.pinned ? "Unpin item" : "Pin item"}
+                                  aria-pressed={note.pinned}
+                                  onClick={(e) => { e.stopPropagation(); togglePin(note.id); }}
+                                >
+                                  <Icon name={note.pinned ? "star-filled" : "star"} size={20} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {note.type === "checklist" && (
+                              <div className="progress-block">
+                                <div className="progress-top">
+                                  <span>Progress</span>
+                                  <span>{prog.done}/{prog.total}</span>
+                                </div>
+                                <div className={`progress-bar ${prog.total > 0 && prog.done === prog.total ? "done" : ""}`}>
+                                  <span style={{ width: `${prog.pct}%` }} />
+                                </div>
+                              </div>
+                            )}
+
+                            <p className="note-preview">{preview(note)}</p>
+
+                            {note.type === "checklist" && note.items.length > 0 && (
+                              <div className="checklist-editor card-checklist" onClick={(e) => e.stopPropagation()}>
+                                {note.items.slice(0, 2).map((item) => (
+                                  <label key={item.id} className={`check-item card-check ${item.done ? "done" : ""}`}>
+                                    <input
+                                      type="checkbox"
+                                      checked={item.done}
+                                      onChange={() => toggleChecklistItem(note.id, item.id)}
+                                      aria-label={`Toggle ${item.text || "item"}`}
+                                    />
+                                    <span className="card-check-text">{item.text}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="note-card-footer">
+                              <div className="tags">{note.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
+                              <div className="card-foot-right">
+                                {note.pinned && <span className="pin"><Icon name="star-filled" size={12} /> Pinned</span>}
+                                <span className="meta-muted">Edited {formatDate(note.updatedAt)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-                </article>
+                </div>
               ))}
             </div>
           )}

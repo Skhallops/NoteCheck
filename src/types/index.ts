@@ -14,6 +14,8 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+export type NoteColor = "blue" | "green" | "amber" | "rose" | "violet" | "slate";
+
 export interface Note {
   id: string;
   title: string;
@@ -22,6 +24,7 @@ export interface Note {
   items: ChecklistItem[];
   tags: string[];
   pinned: boolean;
+  color?: NoteColor;
   schedule?: Schedule | null;
   updatedAt: string;
   createdAt: string;
