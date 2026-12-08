@@ -641,64 +641,14 @@ function isMeaningful(note: Note) {
 
 
 function preview(note: Note) {
-
-
-
-
-
   if (note.type === "checklist") {
-
-
-
-
-
     const remaining = note.items.filter((i) => !i.done).slice(0, 2).map((i) => i.text);
-
-
-
-
-
-    if (remaining.length > 0) return remaining.join(" · ");
-
-
-
-
-
+    if (remaining.length > 0) return remaining.join(", ");
     if (note.items.length > 0) return "All items completed";
-
-
-
-
-
     return "No checklist items yet";
-
-
-
-
-
   }
-
-
-
-
-
   return note.content || "No content yet";
-
-
-
-
-
 }
-
-
-
-
-
-
-
-
-
-
 
 function checklistProgress(note: Note) {
 
