@@ -13,11 +13,13 @@ export type IconName =
   | "close"
   | "chevron-left"
   | "chevron-right"
+  | "chevron-down"
   | "check"
   | "trash"
   | "copy"
   | "note"
-  | "checklist";
+  | "checklist"
+  | "edit";
 
 interface Props extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: IconName;
@@ -122,6 +124,12 @@ export default function Icon({ name, size = 20, ...props }: Props) {
           <path d="m9 5 7 7-7 7" />
         </svg>
       );
+    case "chevron-down":
+      return (
+        <svg {...svg}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      );
     case "check":
       return (
         <svg {...svg}>
@@ -153,6 +161,13 @@ export default function Icon({ name, size = 20, ...props }: Props) {
         <svg {...svg}>
           <rect x="4" y="4" width="16" height="16" rx="2.2" />
           <path d="m8 9 1.2 1.2L11.8 7.6M8 14l1.2 1.2 2.6-2.6M14 9.2h2.5M14 14.2h2.5" />
+        </svg>
+      );
+    case "edit":
+      return (
+        <svg {...svg}>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
         </svg>
       );
     default:
