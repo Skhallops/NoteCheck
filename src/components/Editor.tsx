@@ -453,7 +453,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
         <div className="modal-footer">
           <div className="footer-delete">
-            {!isNew && <button className="danger-btn" type="button" onClick={confirmDelete}><Icon name="trash" size={16} /><span>Delete</span></button>}
+            {!isNew && <button className="danger-btn editor-delete-btn" type="button" onClick={confirmDelete} aria-label="Delete item"><Icon name="trash" size={16} /><span className="btn-label">Delete</span></button>}
           </div>
           <div className="footer-actions">
             <button className="ghost-btn" type="button" onClick={onCancel}>Cancel</button>

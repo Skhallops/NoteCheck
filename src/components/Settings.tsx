@@ -184,8 +184,13 @@ export default function Settings({
           <div>
             <p className="eyebrow">About</p>
             <h3>NoteCheck</h3>
-            <p>Local-first notes & checklists. No account, no cloud sync.</p>
+            <p>Notes &amp; checklists that stay on your device.</p>
           </div>
+        </div>
+        <div className="about-facts" role="list" aria-label="App properties">
+          <span className="about-fact" role="listitem">Local-first</span>
+          <span className="about-fact" role="listitem">Works offline</span>
+          <span className="about-fact" role="listitem">No account</span>
         </div>
       </section>
     </div>
