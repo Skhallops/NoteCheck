@@ -1165,7 +1165,7 @@ export default function App() {
 
           notes={notes}
 
-          onEdit={openEdit}
+          onView={openView}
 
           onAddForDate={openNewForDate}
 

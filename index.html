@@ -6,6 +6,29 @@
     <meta name="theme-color" content="#f5f7fa" />
     <meta name="description" content="NoteCheck - local-first notes and checklists with day-based scheduling." />
     <title>NoteCheck</title>
+    <script>
+      // Set the theme before first paint so a dark-mode launch never flashes light.
+      (function () {
+        var root = document.documentElement;
+        var read = function (key) {
+          try { return JSON.parse(localStorage.getItem("notecheck:" + key)); } catch (e) { return null; }
+        };
+        var theme = read("theme");
+        if (theme !== "dark" && theme !== "light") {
+          theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        var accent = read("accent") || "blue";
+        root.setAttribute("data-theme", theme);
+        root.setAttribute("data-accent", accent);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#0e1319" : "#f5f7fa");
+      })();
+    </script>
+    <style>
+      /* Paint the app surface before the stylesheet arrives. */
+      html { background: #f5f7fa; }
+      html[data-theme="dark"] { background: #0e1319; color-scheme: dark; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

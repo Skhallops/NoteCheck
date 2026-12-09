@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch surface behind the splash and the WebView. Matches the app's light background. -->
+    <color name="launch_bg">#F5F7FA</color>
+</resources>

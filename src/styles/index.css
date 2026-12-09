@@ -321,8 +321,7 @@ a { color: var(--accent-strong); }
 .day-pill,
 .card-more-btn,
 .swatch,
-.color-dot,
-.day-item-edit {
+.color-dot {
   transition:
     background-color var(--dur-fast) ease,
     border-color var(--dur-fast) ease,
@@ -332,7 +331,7 @@ a { color: var(--accent-strong); }
     filter var(--dur-fast) ease;
 }
 
-:is(.icon-btn, .primary-btn, .ghost-btn, .danger-btn, .tab-btn, .chip, .segmented button, .pin-btn, .pin-toggle, .search-clear, .summary-card, .sort-toggle, .sort-pill, .day-pill, .card-more-btn, .swatch, .color-dot, .day-item-edit):not(:disabled):active {
+:is(.icon-btn, .primary-btn, .ghost-btn, .danger-btn, .tab-btn, .chip, .segmented button, .pin-btn, .pin-toggle, .search-clear, .summary-card, .sort-toggle, .sort-pill, .day-pill, .card-more-btn, .swatch, .color-dot):not(:disabled):active {
   scale: 0.96;
 }
 
@@ -1431,12 +1430,7 @@ a { color: var(--accent-strong); }
   flex-wrap: wrap;
 }
 
-.day-item-main {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
+.day-item-main { min-width:0; display: grid; gap: 4px; }
 .day-item-title {
   display: flex;
   align-items: center;
@@ -1452,9 +1446,8 @@ a { color: var(--accent-strong); }
   overflow-wrap: anywhere;
 }
 
-.day-item .note-meta { margin-top: 0; }
+.day-item .note-meta { margin-top: 0; font-size: 11px; gap: 6px 10px; }
 
-.day-item > .ghost-btn { flex: none; }
 
 /* ------------------------------------------------------------------
    Motion
@@ -1739,7 +1732,7 @@ html.theme-switching *::after {
   .app-shell { padding-left: 12px; padding-right: 12px; }
   .page-title { font-size: 24px; }
   .calendar {
-    margin-inline: -12px;
+    margin-inline: -10px;
     padding: 6px 2px 8px;
     border-left: 0;
     border-right: 0;
@@ -2204,7 +2197,10 @@ img, svg, video { max-width: 100%; }
 .agenda-groups { gap: 12px; }
 .day-group h3 { font-size: 11px; margin-bottom: 6px; }
 .day-items { gap: 0; border-top: 1px solid var(--border); }
-.day-item { display:flex; align-items:flex-start; gap: 10px; padding: 12px 0; border:0; border-bottom:1px solid var(--border); border-radius: 0; background: transparent; box-shadow:none; }
+.day-item { position: relative; display:flex; align-items:flex-start; gap: 10px; padding: 12px 0; border:0; border-bottom:1px solid var(--border); border-radius: 0; background: transparent; box-shadow:none; }
+.day-item-hit { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.day-item-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.day-item-chevron { display: inline-flex; align-items: center; align-self: center; flex: none; color: var(--text-muted); }
 .day-item:last-child { border-bottom:0; }
 .day-item-marker { width: 8px; height: 8px; border-radius: 999px; margin-top: 7px; flex:none; background: #6ea0fb; }
 .day-item-marker.color-green { background:#57be86; }
@@ -2215,12 +2211,10 @@ img, svg, video { max-width: 100%; }
 .day-item-main { min-width:0; flex:1; display:flex; flex-direction:column; gap: 4px; }
 .day-item-title { display:flex; align-items:center; gap: 8px; flex-wrap:wrap; }
 .day-item-title strong { font-size: 14px; line-height:1.3; }
-.day-item .note-meta { font-size: 11px; gap: 6px 10px; }
 .day-item-progress { height: 5px; background: var(--bg-soft); border:1px solid var(--border); border-radius: 999px; overflow:hidden; margin-top: 4px; max-width: 220px; }
 .day-item-progress span { display:block; height:100%; background: linear-gradient(90deg, #5a96f5, #86b2ff); border-radius:999px; }
 .day-item.color-green .day-item-progress span { background: linear-gradient(90deg,#45b97f,#70d39a); }
 .day-item.color-amber .day-item-progress span { background: linear-gradient(90deg,#efc062,#f5cf70); }
-.day-item-edit { min-height: 34px; padding: 0 10px; font-size: 12px; flex:none; }
 .day-sheet-footer { display:flex; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); flex-wrap:wrap; }
 .day-sheet-footer .ghost-btn, .day-sheet-footer .primary-btn { min-height: 40px; padding: 0 14px; }
 .day-sheet-footer .ghost-btn { flex: 1 1 90px; }
@@ -2421,4 +2415,9 @@ img, svg, video { max-width: 100%; }
 
 @media (hover: hover) and (pointer: fine) {
   .detail-check:hover { background: color-mix(in srgb, var(--bg-soft) 55%, transparent); border-radius: 8px; }
+}
+
+/* Full-bleed calendar on the narrowest phones: keep both edges symmetric. */
+@media (max-width: 359px) {
+  .calendar { margin-inline: -10px; width: calc(100% + 20px); max-width: calc(100% + 20px); }
 }

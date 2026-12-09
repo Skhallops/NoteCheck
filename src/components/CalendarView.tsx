@@ -6,13 +6,13 @@ import Icon from "./Icon";
 
 interface Props {
   notes: Note[];
-  onEdit: (note: Note) => void;
+  onView: (note: Note) => void;
   onAddForDate: (dateKey: string, type?: NoteType) => void;
 }
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
-export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
+export default function CalendarView({ notes, onView, onAddForDate }: Props) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDate, setSelectedDate] = useState<string | null>(() => toDateKey(new Date()));
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -169,8 +169,8 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
                 </div>
               ) : (
                 <div className="agenda-groups">
-                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onEdit={(n) => { setSheetOpen(false); onEdit(n); }} />}
-                  {otherSelected.length > 0 && <DayGroup title="Notes & other items" notes={otherSelected} onEdit={(n) => { setSheetOpen(false); onEdit(n); }} />}
+                  {activeSelected.length > 0 && <DayGroup title="Active checklists" notes={activeSelected} onView={(n) => { setSheetOpen(false); onView(n); }} />}
+                  {otherSelected.length > 0 && <DayGroup title="Notes & other items" notes={otherSelected} onView={(n) => { setSheetOpen(false); onView(n); }} />}
                 </div>
               )}
             </div>
@@ -187,7 +187,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   );
 }
 
-function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEdit: (n: Note) => void }) {
+function DayGroup({ title, notes, onView }: { title: string; notes: Note[]; onView: (n: Note) => void }) {
   return (
     <div className="day-group">
       <h3>{title}</h3>
@@ -196,8 +196,10 @@ function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEd
           const total = n.items.length;
           const done = n.items.filter((i) => i.done).length;
           const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+          const label = n.title || (n.type === "checklist" ? "untitled checklist" : "untitled note");
           return (
             <div key={n.id} className={`day-item color-${n.color || "blue"}`}>
+              <button type="button" className="day-item-hit" aria-label={`Open ${label}`} onClick={() => onView(n)} />
               <span className={`day-item-marker color-${n.color || "blue"}`} aria-hidden="true" />
               <div className="day-item-main">
                 <div className="day-item-title">
@@ -214,7 +216,7 @@ function DayGroup({ title, notes, onEdit }: { title: string; notes: Note[]; onEd
                   </div>
                 )}
               </div>
-              <button className="ghost-btn day-item-edit" onClick={() => onEdit(n)}>Edit</button>
+              <span className="day-item-chevron" aria-hidden="true"><Icon name="chevron-right" size={16} /></span>
             </div>
           );
         })}
