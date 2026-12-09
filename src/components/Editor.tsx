@@ -4,6 +4,7 @@ import { ChecklistItem, Note, NoteColor, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 import { normalizeDays, toDateKey } from "../utils/schedule";
 import { useDialogFocus } from "../hooks/useDialogFocus";
+import { useBackToClose } from "../hooks/useBackToClose";
 import Icon from "./Icon";
 
 interface Props {
@@ -36,6 +37,7 @@ const COLORS: { value: NoteColor; label: string }[] = [
 export default function Editor({ note, isNew, onChange, onSave, onCancel, onDelete }: Props) {
   const [newItem, setNewItem] = useState("");
   const [tagsDraft, setTagsDraft] = useState(note.tags.join(", "));
+  const [discardPrompt, setDiscardPrompt] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const longPressTimer = useRef<number | null>(null);
@@ -51,6 +53,20 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const modalRef = useRef<HTMLDivElement | null>(null);
 
   useDialogFocus(modalRef);
+
+  const initialSnapshot = useRef(JSON.stringify({ note, tags: note.tags.join(", "), pending: "" }));
+
+  const isDirty = () => JSON.stringify({ note: noteRef.current, tags: tagsDraft, pending: newItem }) !== initialSnapshot.current;
+
+  const requestClose = () => {
+    if (isDirty()) setDiscardPrompt(true);
+    else onCancel();
+  };
+
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
+  useBackToClose(true, () => requestCloseRef.current());
 
   useEffect(() => { setTagsDraft(note.tags.join(", ")); }, [note.id, isNew]);
 
@@ -110,11 +126,11 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      onCancel();
+      requestCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  }, []);
 
   // Lock background scroll while modal is open (mobile).
   // Uses a ref-count so closing one modal doesn't unlock another still-open modal.
@@ -147,9 +163,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
   useEffect(() => () => { if (longPressTimer.current) window.clearTimeout(longPressTimer.current); }, []);
 
-  const confirmDelete = () => {
-    if (window.confirm("Delete this item? This can't be undone.")) onDelete();
-  };
+  const confirmDelete = () => onDelete();
 
   const doneCount = note.items.filter((i) => i.done).length;
   const allDone = note.items.length > 0 && doneCount === note.items.length;
@@ -304,11 +318,11 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   };
 
   return (
-    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+    <div className="modal-backdrop" data-modal-open onClick={(e) => e.target === e.currentTarget && requestClose()}>
       <div ref={modalRef} className="modal editor-modal" role="dialog" aria-modal="true" aria-label={isNew ? "Create item" : "Edit item"}>
         <div className="modal-header">
           <h2>{isNew ? "Create" : "Edit"} {note.type === "checklist" ? "checklist" : "note"}</h2>
-          <button className="icon-btn" type="button" onClick={onCancel} aria-label="Close">
+          <button className="icon-btn" type="button" onClick={requestClose} aria-label="Close">
             <Icon name="close" size={18} />
           </button>
         </div>
@@ -455,15 +469,25 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
           </div>
         </div>
 
-        <div className="modal-footer">
-          <div className="footer-delete">
-            {!isNew && <button className="danger-btn editor-delete-btn" type="button" onClick={confirmDelete} aria-label="Delete item"><Icon name="trash" size={16} /><span className="btn-label">Delete</span></button>}
+        {discardPrompt ? (
+          <div className="modal-footer discard-footer">
+            <p className="discard-text" role="alert">Discard unsaved changes?</p>
+            <div className="footer-actions">
+              <button className="ghost-btn" type="button" onClick={() => setDiscardPrompt(false)}>Keep editing</button>
+              <button className="danger-btn" type="button" onClick={onCancel}>Discard</button>
+            </div>
           </div>
-          <div className="footer-actions">
-            <button className="ghost-btn" type="button" onClick={onCancel}>Cancel</button>
-            <button className="primary-btn" type="button" onClick={handleSave}>Save</button>
+        ) : (
+          <div className="modal-footer">
+            <div className="footer-delete">
+              {!isNew && <button className="danger-btn editor-delete-btn" type="button" onClick={confirmDelete} aria-label="Delete item"><Icon name="trash" size={16} /><span className="btn-label">Delete</span></button>}
+            </div>
+            <div className="footer-actions">
+              <button className="ghost-btn" type="button" onClick={requestClose}>Cancel</button>
+              <button className="primary-btn" type="button" onClick={handleSave}>Save</button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

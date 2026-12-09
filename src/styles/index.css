@@ -2421,3 +2421,34 @@ img, svg, video { max-width: 100%; }
 @media (max-width: 359px) {
   .calendar { margin-inline: -10px; width: calc(100% + 20px); max-width: calc(100% + 20px); }
 }
+
+/* ===== v0.3.0 interaction additions ===== */
+/* Toast with an undo action sits above the FAB. */
+.notice-toast { bottom: calc(150px + var(--safe-bottom)); max-width: min(calc(100vw - 24px), 440px); }
+.notice-toast.has-undo { animation-delay: 0s, 4350ms; }
+.notice-undo {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+[data-theme="dark"] .notice-undo { background: rgba(14, 19, 25, 0.1); }
+.notice-undo:active { scale: 0.96; }
+
+/* Editor discard guard */
+.discard-text { margin: 0; flex: 1 1 160px; font-size: 13px; font-weight: 700; color: var(--text); }
+.discard-footer .footer-actions { flex: 1 1 200px; }
+
+/* Overview: minimize collapses to the header bar. */
+.note-detail-sheet.collapsed .modal-body,
+.note-detail-sheet.collapsed .note-detail-footer { display: none; }
+.note-detail-sheet.collapsed .note-detail-header { border-bottom: 0; padding-bottom: 8px; }
+.note-detail-head-actions .icon-btn svg { transition: transform var(--dur-fast) var(--ease-out); }
+.note-detail-sheet.collapsed .note-detail-head-actions .icon-btn:first-child svg { transform: rotate(180deg); }
+
+.save-banner { flex-wrap: wrap; }

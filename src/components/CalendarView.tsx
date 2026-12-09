@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Note, NoteType } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, scheduleStatus, startOfMonth, toDateKey } from "../utils/schedule";
 import { useReturnFocus } from "../hooks/useDialogFocus";
+import { useBackToClose } from "../hooks/useBackToClose";
 import Icon from "./Icon";
 
 interface Props {
@@ -20,6 +21,8 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
   const dayTriggerRef = useRef<HTMLElement | null>(null);
 
   useReturnFocus(sheetOpen, dayTriggerRef);
+
+  useBackToClose(sheetOpen, () => setSheetOpen(false));
 
   const todayKey = toDateKey(new Date());
 
@@ -126,6 +129,7 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
                       />
                     );
                   })}
+                  {dayItems.length > 3 && <span className="dot-more">+{dayItems.length - 3}</span>}
                 </div>
               </button>
             );
@@ -142,7 +146,7 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
       </div>
 
       {sheetOpen && selectedDate && (
-        <div className="day-sheet-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setSheetOpen(false); }}>
+        <div className="day-sheet-backdrop" role="presentation" data-modal-open onClick={(e) => { if (e.target === e.currentTarget) setSheetOpen(false); }}>
           <div className="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-sheet-title">
             <div className="day-sheet-handle" aria-hidden="true" />
             <div className="day-sheet-head">

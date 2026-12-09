@@ -14,6 +14,8 @@ import { useLocalStorageState } from "./hooks/useLocalStorageState";
 
 import { useDialogFocus } from "./hooks/useDialogFocus";
 
+import { useBackToClose } from "./hooks/useBackToClose";
+
 import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 
 import { uid } from "./utils/id";
@@ -25,6 +27,8 @@ type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned";
 type SortMode = "updated" | "created" | "title";
 
 type HomeSection = { key: string; title: string; subtitle?: string; items: Note[] };
+
+type Notice = { id: number; message: string; undo?: () => void; icon?: IconName };
 
 const NOTE_COLORS: NoteColor[] = ["blue", "green", "amber", "rose", "violet", "slate"];
 
@@ -137,6 +141,8 @@ function migrateNote(n: any): Note {
     createdAt: typeof src.createdAt === "string" ? src.createdAt : new Date().toISOString(),
 
     updatedAt: typeof src.updatedAt === "string" ? src.updatedAt : new Date().toISOString(),
+
+    ...(isValidDateKey(src.checklistResetAt) ? { checklistResetAt: src.checklistResetAt } : {}),
 
   };
 
@@ -265,6 +271,10 @@ function NoteDetail({
 
   useDialogFocus(panelRef);
 
+  useBackToClose(true, onClose);
+
+  const [collapsed, setCollapsed] = useState(false);
+
   useEffect(() => {
     panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -289,8 +299,8 @@ function NoteDetail({
   const statusLabel = status === "today" ? "Today" : status === "overdue" ? "Overdue" : status === "upcoming" ? "Upcoming" : null;
 
   return (
-    <div className="modal-backdrop note-detail-backdrop" role="dialog" aria-modal="true" aria-labelledby="note-detail-title" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal note-detail-sheet" ref={panelRef} tabIndex={-1}>
+    <div className="modal-backdrop note-detail-backdrop" data-modal-open role="dialog" aria-modal="true" aria-labelledby="note-detail-title" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`modal note-detail-sheet ${collapsed ? "collapsed" : ""}`} ref={panelRef} tabIndex={-1}>
         <div className="modal-header note-detail-header">
           <div className="note-detail-head-main">
             <p className="eyebrow">{note.type === "checklist" ? "Checklist overview" : "Note overview"}</p>
@@ -302,7 +312,7 @@ function NoteDetail({
             </div>
           </div>
           <div className="note-detail-head-actions">
-            <button className="icon-btn" aria-label="Minimize details" title="Minimize" onClick={onClose}>
+            <button className="icon-btn" aria-label={collapsed ? "Expand details" : "Minimize details"} aria-expanded={!collapsed} title={collapsed ? "Expand" : "Minimize"} onClick={() => setCollapsed((v) => !v)}>
               <Icon name="chevron-down" size={20} />
             </button>
             <button className="icon-btn" aria-label="Close details" onClick={onClose}>
@@ -430,7 +440,14 @@ export default function App() {
 
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
 
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const noticeSeq = useRef(0);
+
+  const showNotice = (message: string, opts?: { undo?: () => void; icon?: IconName }) => {
+    noticeSeq.current += 1;
+    setNotice({ id: noticeSeq.current, message, ...opts });
+  };
 
   const chipRowRef = useRef<HTMLDivElement | null>(null);
 
@@ -465,7 +482,7 @@ export default function App() {
 
     if (!notice) return;
 
-    const t = window.setTimeout(() => setNotice(null), 2200);
+    const t = window.setTimeout(() => setNotice(null), notice.undo ? 4500 : 2200);
 
     return () => window.clearTimeout(t);
 
@@ -487,7 +504,29 @@ export default function App() {
     return () => { ro.disconnect(); el.removeEventListener("scroll", check); };
   }, []);
 
-  const today = toDateKey(new Date());
+  const [today, setToday] = useState(() => toDateKey(new Date()));
+
+  useEffect(() => {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const t = window.setTimeout(() => setToday(toDateKey(new Date())), Math.max(1000, midnight.getTime() - now.getTime() + 1000));
+    return () => window.clearTimeout(t);
+  }, [today]);
+
+  // A repeating checklist starts each occurrence fresh, at the day boundary.
+  useEffect(() => {
+    setNotes((prev) => {
+      let changed = false;
+      const next = prev.map((n) => {
+        if (n.type !== "checklist" || !n.schedule || (n.schedule.repeat || "none") === "none") return n;
+        if (!occursOnDate(n.schedule, today) || n.checklistResetAt === today) return n;
+        changed = true;
+        return { ...n, checklistResetAt: today, items: n.items.map((i) => (i.done ? { ...i, done: false } : i)) };
+      });
+      return changed ? next : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today]);
 
   const visibleNotes = useMemo(() => {
 
@@ -645,7 +684,15 @@ export default function App() {
 
       // If an existing note was cleared out, remove it instead of leaving stale content.
 
-      if (!isNew) setNotes((prev) => prev.filter((n) => n.id !== next.id));
+      if (!isNew) {
+
+        const removed = notes.find((n) => n.id === next.id);
+
+        setNotes((prev) => prev.filter((n) => n.id !== next.id));
+
+        if (removed) showNotice("Item deleted", { undo: () => setNotes((prev) => (prev.some((n) => n.id === removed.id) ? prev : [removed, ...prev])) });
+
+      }
 
       closeEditor();
 
@@ -671,9 +718,15 @@ export default function App() {
 
     if (!editing) return;
 
-    setNotes((prev) => prev.filter((n) => n.id !== editing.id));
+    const removed = editing;
+
+    setNotes((prev) => prev.filter((n) => n.id !== removed.id));
 
     closeEditor();
+
+    showNotice("Item deleted", {
+      undo: () => setNotes((prev) => (prev.some((n) => n.id === removed.id) ? prev : [removed, ...prev])),
+    });
 
   };
 
@@ -697,6 +750,8 @@ export default function App() {
 
   const duplicateNote = (id: string) => {
 
+    const copyId = uid("note");
+
     setNotes((prev) => {
 
       const src = prev.find((n) => n.id === id);
@@ -709,7 +764,7 @@ export default function App() {
 
         ...src,
 
-        id: uid("note"),
+        id: copyId,
 
         title: src.title ? `${src.title} (copy)` : "",
 
@@ -731,7 +786,7 @@ export default function App() {
 
     });
 
-    setNotice("Note duplicated");
+    showNotice("Note duplicated", { undo: () => setNotes((prev) => prev.filter((n) => n.id !== copyId)) });
 
   };
 
@@ -763,7 +818,7 @@ export default function App() {
 
     URL.revokeObjectURL(url);
 
-    setNotice("Backup exported");
+    showNotice("Backup exported");
 
   };
 
@@ -797,7 +852,7 @@ export default function App() {
 
         });
 
-        setNotice("Backup imported (" + imported.length + ")");
+        showNotice("Backup imported (" + imported.length + ")");
 
       } else if (window.confirm("Replace all existing notes with this backup?")) {
 
@@ -805,7 +860,7 @@ export default function App() {
 
         closeEditor();
 
-        setNotice("Backup restored");
+        showNotice("Backup restored");
 
       }
 
@@ -825,7 +880,7 @@ export default function App() {
 
       closeEditor();
 
-      setNotice("All data cleared");
+      showNotice("All data cleared");
 
     }
 
@@ -851,12 +906,26 @@ export default function App() {
 
     <div className="app-shell">
 
-      {saveError && <div className="save-banner" role="status">Couldn't save changes. Storage may be full.</div>}
+      {saveError && (
+        <div className="save-banner" role="status">
+          <span>Couldn't save changes. Storage may be full.</span>
+          <button type="button" className="ghost-btn compact-btn" onClick={exportData}>Export backup</button>
+        </div>
+      )}
 
       {notice && (
-        <div key={notice} className="notice-toast" role="status" aria-live="polite">
-          <Icon name="check" size={14} />
-          <span>{notice}</span>
+        <div key={notice.id} className={`notice-toast ${notice.undo ? "has-undo" : ""}`} role="status" aria-live="polite">
+          <Icon name={notice.icon || (notice.undo ? "trash" : "check")} size={14} />
+          <span>{notice.message}</span>
+          {notice.undo && (
+            <button
+              type="button"
+              className="notice-undo"
+              onClick={() => { const undo = notice.undo; setNotice(null); undo?.(); }}
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
 
@@ -1173,7 +1242,7 @@ export default function App() {
 
       ) : (
 
-        <section className="section" aria-labelledby="recent-title">
+        <section className="section" aria-label="Notes and checklists">
 
           {visibleNotes.length === 0 ? (
 
@@ -1209,7 +1278,7 @@ export default function App() {
 
                     <div>
 
-                      <h2 id={section.key === "today" ? "recent-title" : undefined}>{section.title}</h2>
+                      <h2>{section.title}</h2>
 
                       <p>{section.subtitle || `${section.items.length} item${section.items.length !== 1 ? "s" : ""}`}</p>
 
@@ -1370,7 +1439,7 @@ export default function App() {
 
                                       onChange={() => toggleChecklistItem(note.id, item.id)}
 
-                                      aria-label={`Toggle ${item.text || "item"}`}
+                                      aria-label={`${item.done ? "Uncheck" : "Check"} ${item.text || "item"} in ${note.title || (note.type === "checklist" ? "untitled checklist" : "untitled note")}`}
 
                                     />
 

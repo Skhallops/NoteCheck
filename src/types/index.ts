@@ -26,6 +26,8 @@ export interface Note {
   pinned: boolean;
   color?: NoteColor;
   schedule?: Schedule | null;
+  /** Date key of the last day a repeating checklist was reset. */
+  checklistResetAt?: string;
   updatedAt: string;
   createdAt: string;
 }
