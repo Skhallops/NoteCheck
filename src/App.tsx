@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+
 import CalendarView from "./components/CalendarView";
 
 import Editor from "./components/Editor";
@@ -475,6 +477,11 @@ export default function App() {
     void root.offsetHeight;
 
     root.classList.remove("theme-switching");
+
+    // Match the status/navigation bar icons to the app theme (native only).
+    if (Capacitor.isNativePlatform()) {
+      SystemBars.setStyle({ style: theme === "dark" ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+    }
 
   }, [theme, accent]);
 
