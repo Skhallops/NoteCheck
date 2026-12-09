@@ -2103,14 +2103,14 @@ img, svg, video { max-width: 100%; }
 }
 
 /* ===== v3B compact redesign (Home + Calendar Option B + Settings) ===== */
-.app-shell { padding-top: calc(10px + var(--safe-top)); }
-.app-header { gap: 10px; margin-bottom: 14px; }
+.app-shell { padding-top: var(--safe-top); }
+.app-header { gap: 8px; margin-bottom: 12px; }
 .brand-mark { width: 28px; height: 28px; border-radius: 9px; }
 .brand { font-size: 16px; gap: 8px; }
 .eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin:0 0 4px; font-weight: 700; }
 .page-title { margin:0; font-size: clamp(28px, 7vw, 34px); line-height: 1.08; letter-spacing: -0.035em; }
 .page-subtitle { margin:6px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.45; }
-.page-head { padding: 2px 0 0; }
+.page-head { padding: 0; }
 .header-actions { gap: 6px; }
 .new-btn.compact { min-height: 40px; padding: 0 12px; border-radius: 12px; font-size: 13px; }
 .new-btn.compact span { display:inline; }

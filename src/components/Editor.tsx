@@ -59,6 +59,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const isDirty = () => JSON.stringify({ note: noteRef.current, tags: tagsDraft, pending: newItem }) !== initialSnapshot.current;
 
   const requestClose = () => {
+    if (discardPrompt) { setDiscardPrompt(false); return; }
     if (isDirty()) setDiscardPrompt(true);
     else onCancel();
   };

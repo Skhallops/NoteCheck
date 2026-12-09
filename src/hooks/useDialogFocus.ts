@@ -13,31 +13,7 @@ export function useDialogFocus(panel: RefObject<HTMLElement | null>) {
     trigger.current = document.activeElement as HTMLElement | null;
   }
 
-  useEffect(() => {
-    const root = panel.current;
-    if (!root) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
-      const nodes = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (el) => el.offsetParent !== null,
-      );
-      if (nodes.length === 0) return;
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey) {
-        if (active === first || active === root || !root.contains(active)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !root.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [panel]);
+  useFocusTrap(panel, true);
 
   useEffect(() => {
     const el = trigger.current;
@@ -48,6 +24,36 @@ export function useDialogFocus(panel: RefObject<HTMLElement | null>) {
       }, 0);
     };
   }, []);
+}
+
+/** Traps Tab inside a panel while active. */
+export function useFocusTrap(panel: RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const root = panel.current;
+    if (!root) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const nodes = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null,
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const current = document.activeElement;
+      if (e.shiftKey) {
+        if (current === first || current === root || !root.contains(current)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (current === last || !root.contains(current)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [panel, active]);
 }
 
 /** Returns focus to the element that opened a conditionally rendered sheet. */
