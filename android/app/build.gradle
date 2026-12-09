@@ -13,13 +13,22 @@ android {
     defaultConfig {
         applicationId "com.skhallops.notecheck"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 209
+        versionName "0.2.9"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        // One committed beta key so every CI debug APK updates over the last one.
+        debug {
+            storeFile file('notecheck-beta.keystore')
+            storePassword 'notecheck'
+            keyAlias 'notecheck'
+            keyPassword 'notecheck'
         }
     }
     buildTypes {

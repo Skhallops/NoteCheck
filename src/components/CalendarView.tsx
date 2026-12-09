@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Note, NoteType } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, scheduleStatus, startOfMonth, toDateKey } from "../utils/schedule";
+import { useReturnFocus } from "../hooks/useDialogFocus";
 import Icon from "./Icon";
 
 interface Props {
@@ -16,6 +17,9 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const [selectedDate, setSelectedDate] = useState<string | null>(() => toDateKey(new Date()));
   const [sheetOpen, setSheetOpen] = useState(false);
   const addBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dayTriggerRef = useRef<HTMLElement | null>(null);
+
+  useReturnFocus(sheetOpen, dayTriggerRef);
 
   const todayKey = toDateKey(new Date());
 
@@ -63,6 +67,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
   const selectedShort = selectedDate ? parseShortDate(selectedDate) : "";
 
   const openDay = (key: string) => {
+    dayTriggerRef.current = document.activeElement as HTMLElement | null;
     setSelectedDate(key);
     setSheetOpen(true);
   };

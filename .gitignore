@@ -17,3 +17,5 @@ android/capacitor-cordova-android-plugins/build/
 android/.idea/
 *.keystore
 *.jks
+# The beta debug key is shared on purpose so CI APKs update in place.
+!android/app/notecheck-beta.keystore

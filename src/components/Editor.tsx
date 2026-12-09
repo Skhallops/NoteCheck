@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { ChecklistItem, Note, NoteColor, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 import { normalizeDays, toDateKey } from "../utils/schedule";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import Icon from "./Icon";
 
 interface Props {
@@ -47,6 +48,9 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const touchBlockerRef = useRef<((e: TouchEvent) => void) | null>(null);
   const noteRef = useRef(note);
   noteRef.current = note;
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocus(modalRef);
 
   useEffect(() => { setTagsDraft(note.tags.join(", ")); }, [note.id, isNew]);
 
@@ -301,7 +305,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="modal editor-modal" role="dialog" aria-modal="true" aria-label={isNew ? "Create item" : "Edit item"}>
+      <div ref={modalRef} className="modal editor-modal" role="dialog" aria-modal="true" aria-label={isNew ? "Create item" : "Edit item"}>
         <div className="modal-header">
           <h2>{isNew ? "Create" : "Edit"} {note.type === "checklist" ? "checklist" : "note"}</h2>
           <button className="icon-btn" type="button" onClick={onCancel} aria-label="Close">

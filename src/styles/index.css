@@ -2288,7 +2288,8 @@ img, svg, video { max-width: 100%; }
 .detail-note-text { margin:0; font-size: 14px; line-height: 1.75; color: var(--text); white-space: pre-wrap; overflow-wrap:anywhere; }
 .detail-empty { margin:0; color: var(--text-muted); font-size: 13px; }
 .detail-checklist { display:flex; flex-direction:column; }
-.detail-check { display:flex; align-items:flex-start; gap: 10px; padding: 9px 0; font-size: 14px; color: var(--text); }
+.detail-check { display:flex; align-items:flex-start; gap: 10px; padding: 9px 0; font-size: 14px; color: var(--text); min-width: 0; }
+.detail-check span { min-width: 0; overflow-wrap: anywhere; }
 .detail-check input { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--accent); }
 .detail-check.done span { color: var(--text-muted); text-decoration: line-through; }
 .detail-meta-list { display:flex; flex-wrap:wrap; gap: 6px 12px; color: var(--text-muted); font-size: 12px; }

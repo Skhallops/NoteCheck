@@ -12,6 +12,8 @@ import { seedNotes } from "./data/seed";
 
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 
+import { useDialogFocus } from "./hooks/useDialogFocus";
+
 import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 
 import { uid } from "./utils/id";
@@ -260,6 +262,8 @@ function NoteDetail({
   onToggleChecklistItem: (noteId: string, itemId: string) => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocus(panelRef);
 
   useEffect(() => {
     panelRef.current?.focus();

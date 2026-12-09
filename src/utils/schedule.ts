@@ -97,7 +97,7 @@ export function formatSchedule(schedule?: Schedule | null): string {
   const d = parseDateKey(schedule.date);
     const dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const rep = schedule.repeat && schedule.repeat !== "none"
-    ? ` ? ${schedule.repeat === "custom" ? formatCustomDays(schedule.daysOfWeek || []) : schedule.repeat}`
+    ? ` · ${schedule.repeat === "custom" ? formatCustomDays(schedule.daysOfWeek || []) : schedule.repeat}`
     : "";
   return `${dateLabel}${rep}`;
 }
