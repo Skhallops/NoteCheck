@@ -91,7 +91,7 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
           {WEEKDAYS.map((d, i) => <div key={d + i} className="calendar-weekday">{d}</div>)}
         </div>
 
-        <div className="calendar-grid">
+        <div className="calendar-grid" key={month.getTime()}>
           {cells.map((d) => {
             const key = toDateKey(d);
             const inMonth = d.getMonth() === month.getMonth();
@@ -138,12 +138,12 @@ export default function CalendarView({ notes, onEdit, onAddForDate }: Props) {
 
       {sheetOpen && selectedDate && (
         <div className="day-sheet-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setSheetOpen(false); }}>
-          <div className="day-sheet" role="dialog" aria-modal="true" aria-label={`Day details for ${selectedLabel}`}>
+          <div className="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-sheet-title">
             <div className="day-sheet-handle" aria-hidden="true" />
             <div className="day-sheet-head">
               <div className="day-sheet-title-wrap">
                 <p className="eyebrow">Selected day</p>
-                <h3>{selectedLabel}</h3>
+                <h3 id="day-sheet-title">{selectedLabel}</h3>
                 <p className="page-subtitle">
                   {selectedNotes.length === 0
                     ? "No active notes or checklists scheduled for this day."
