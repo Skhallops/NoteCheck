@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed launch surface with the app icon centered, instead of a white bitmap. -->
+<!-- Solid themed launch surface. No icon here: anything drawn in the window
+     background can peek out above the WebView until the first frame paints. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launch_bg" />
-    <item
-        android:width="88dp"
-        android:height="88dp"
-        android:gravity="center"
-        android:drawable="@mipmap/ic_launcher" />
 </layer-list>
