@@ -40,6 +40,10 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const movingRef = useRef<string | null>(null);
+  movingRef.current = movingId;
+  const justDragged = useRef(false);
   const longPressTimer = useRef<number | null>(null);
   const pointerStartY = useRef(0);
   const pointerStartX = useRef(0);
@@ -127,6 +131,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
+      if (movingRef.current) { setMovingId(null); return; }
       requestCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
@@ -200,6 +205,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
         onChange({ ...noteRef.current, items: next });
       }
     }
+    if (dragIdRef.current) justDragged.current = true;
     if (touchBlockerRef.current) {
       window.removeEventListener("touchmove", touchBlockerRef.current);
       touchBlockerRef.current = null;
@@ -216,6 +222,24 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     dragOverRef.current = null;
     setDragId(null);
     setDragOverId(null);
+  };
+
+  const moveItem = (id: string, toIndex: number) => {
+    const items = noteRef.current.items;
+    const from = items.findIndex((i) => i.id === id);
+    if (from < 0 || toIndex < 0 || toIndex >= items.length || from === toIndex) return;
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    next.splice(toIndex, 0, moved);
+    onChange({ ...noteRef.current, items: next });
+  };
+
+  const onHandleClick = (id: string) => {
+    if (justDragged.current) { justDragged.current = false; return; }
+    if (!movingId) { setMovingId(id); return; }
+    if (movingId === id) { setMovingId(null); return; }
+    moveItem(movingId, noteRef.current.items.findIndex((i) => i.id === id));
+    setMovingId(null);
   };
 
   useEffect(() => {
@@ -386,20 +410,35 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                   <div
                     key={item.id}
                     data-item-id={item.id}
-                    className={`check-item ${item.done ? "done" : ""} ${dragId === item.id ? "dragging" : ""} ${dragOverId === item.id && dragId ? "drag-over" : ""}`}
+                    className={`check-item ${item.done ? "done" : ""} ${dragId === item.id ? "dragging" : ""} ${dragOverId === item.id && dragId ? "drag-over" : ""} ${movingId === item.id ? "moving" : ""}`}
                   >
-                    <button type="button" className="drag-handle" aria-label={`Press and hold to reorder ${item.text || `item ${index + 1}`}`}
+                    <button
+                      type="button"
+                      className="drag-handle"
+                      aria-label={
+                        movingId === item.id
+                          ? "Cancel move"
+                          : movingId
+                            ? `Move here: ${item.text || `item ${index + 1}`}`
+                            : `Reorder ${item.text || `item ${index + 1}`}. Press and hold to drag, use arrow keys, or tap then tap a target.`
+                      }
+                      aria-pressed={movingId === item.id}
                       onPointerDown={(e) => onHandlePointerDown(item.id, e)}
                       onPointerMove={onHandlePointerMove}
                       onPointerUp={onHandlePointerEnd}
                       onPointerCancel={onHandlePointerEnd}
+                      onClick={() => onHandleClick(item.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowUp") { e.preventDefault(); moveItem(item.id, index - 1); }
+                        else if (e.key === "ArrowDown") { e.preventDefault(); moveItem(item.id, index + 1); }
+                      }}
                       onContextMenu={(e) => e.preventDefault()}
                     >
                       <span className="drag-dots" aria-hidden="true" />
                     </button>
                     <input type="checkbox" checked={item.done} onChange={(e) => updateItem(item.id, { done: e.target.checked })} aria-label={`Mark ${item.text || `item ${index + 1}`} done`} />
                     <input type="text" value={item.text} onChange={(e) => updateItem(item.id, { text: e.target.value })} placeholder="Item" aria-label={`Checklist item ${index + 1}`} />
-                    <button className="icon-btn" type="button" onClick={() => removeItem(item.id)} aria-label="Remove item"><Icon name="close" size={16} /></button>
+                    <button className="icon-btn" type="button" onClick={() => removeItem(item.id)} aria-label={`Remove ${item.text || `item ${index + 1}`}`}><Icon name="close" size={16} /></button>
                   </div>
                 ))}
                 <div className="add-item-row">
@@ -407,7 +446,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                   <button className="ghost-btn" type="button" onClick={addItem} disabled={!newItem.trim()}><Icon name="plus" size={16} /><span>Add</span></button>
                 </div>
               </div>
-              <p className="field-hint">Tip: press and hold the handle to reorder items.</p>
+              <p className="field-hint">Tip: drag the handle to reorder, or tap it and then tap where the item should go.</p>
             </div>
           )}
 

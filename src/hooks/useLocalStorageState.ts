@@ -7,6 +7,7 @@ export function useLocalStorageState<T>(
 ): [T, Dispatch<SetStateAction<T>>, boolean] {
   const [saveError, setSaveError] = useState(false);
   const hydrated = useRef(false);
+  const remoteWrite = useRef(false);
   const [value, setValue] = useState<T>(() => {
     const resolved = fallback instanceof Function ? fallback() : fallback;
     const loaded = load(key, resolved);
@@ -22,9 +23,29 @@ export function useLocalStorageState<T>(
       hydrated.current = true;
       return;
     }
+    // A value received from another tab is already stored: never echo it back.
+    if (remoteWrite.current) {
+      remoteWrite.current = false;
+      return;
+    }
     const ok = save(key, value);
     setSaveError(!ok);
   }, [key, value]);
+
+  // Keep other tabs/windows of the same app in sync (no-op in a single WebView).
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== "notecheck:" + key || e.newValue === null) return;
+      try {
+        remoteWrite.current = true;
+        setValue(JSON.parse(e.newValue));
+      } catch {
+        remoteWrite.current = false;
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [key]);
 
   return [value, setValue, saveError];
 }

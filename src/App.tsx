@@ -6,6 +6,8 @@ import CalendarView from "./components/CalendarView";
 
 import Editor from "./components/Editor";
 
+import ConfirmSheet, { type ConfirmAction } from "./components/ConfirmSheet";
+
 import Icon, { type IconName } from "./components/Icon";
 
 import Settings from "./components/Settings";
@@ -24,7 +26,7 @@ import { uid } from "./utils/id";
 
 import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
 
-type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned";
+type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned" | "done";
 
 type SortMode = "updated" | "created" | "title";
 
@@ -40,7 +42,9 @@ function formatDate(iso: string) {
 
   if (Number.isNaN(d.getTime())) return "Unknown date";
 
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 
 }
 
@@ -80,39 +84,41 @@ function createNote(type: NoteType, schedule?: Schedule | null): Note {
 
 const REPEATS = new Set(["none", "daily", "weekdays", "weekly", "monthly", "custom"]);
 
+function sanitizeSchedule(raw: any): Schedule | null {
+
+  const date = isValidDateKey(raw?.date) ? raw.date : "";
+
+  if (!date) return null;
+
+  const repeat = REPEATS.has(raw?.repeat) ? raw.repeat : "none";
+
+  const endDate = isValidDateKey(raw?.endDate) && raw.endDate >= date ? raw.endDate : undefined;
+
+  const daysOfWeek = normalizeDays(raw?.daysOfWeek);
+
+  return {
+
+    date,
+
+    repeat,
+
+    ...(repeat === "custom" ? { daysOfWeek: daysOfWeek.length > 0 ? daysOfWeek : [new Date(date + "T00:00:00").getDay()] } : {}),
+
+    ...(endDate ? { endDate } : {}),
+
+  };
+
+}
+
 function migrateNote(n: any): Note {
 
   const src = n && typeof n === "object" ? n : {};
-
-  const rawSchedule = src.schedule && typeof src.schedule === "object" ? src.schedule : null;
-
-  const date = isValidDateKey(rawSchedule?.date) ? rawSchedule.date : "";
-
-  const repeat = REPEATS.has(rawSchedule?.repeat) ? rawSchedule.repeat : "none";
-
-  const endDate = isValidDateKey(rawSchedule?.endDate) && rawSchedule.endDate >= date ? rawSchedule.endDate : undefined;
-
-  const daysOfWeek = normalizeDays(rawSchedule?.daysOfWeek);
 
   const type: NoteType = src.type === "checklist" ? "checklist" : "note";
 
   const tags: string[] = Array.isArray(src.tags) ? Array.from(new Set(src.tags.map((t: any) => String(t || "").trim()).filter((t: string) => t.length > 0))) : [];
 
-  const schedule = date
-
-    ? {
-
-        date,
-
-        repeat,
-
-        ...(repeat === "custom" ? { daysOfWeek: daysOfWeek.length > 0 ? daysOfWeek : [new Date(date + "T00:00:00").getDay()] } : {}),
-
-        ...(endDate ? { endDate } : {}),
-
-      }
-
-    : null;
+  const schedule = sanitizeSchedule(src.schedule);
 
   const color = NOTE_COLORS.includes(src.color) ? src.color : NOTE_COLORS[0];
 
@@ -152,30 +158,6 @@ function migrateNote(n: any): Note {
 
 function normalize(note: Note): Note {
 
-  const date = isValidDateKey(note.schedule?.date) ? note.schedule!.date : "";
-
-  const repeat = note.schedule?.repeat && REPEATS.has(note.schedule.repeat) ? note.schedule.repeat : "none";
-
-  const endDate = isValidDateKey(note.schedule?.endDate) && note.schedule!.endDate! >= date ? note.schedule!.endDate : undefined;
-
-  const daysOfWeek = normalizeDays(note.schedule?.daysOfWeek);
-
-  const schedule = date
-
-    ? {
-
-        date,
-
-        repeat,
-
-        ...(repeat === "custom" ? { daysOfWeek: daysOfWeek.length > 0 ? daysOfWeek : [new Date(date + "T00:00:00").getDay()] } : {}),
-
-        ...(endDate ? { endDate } : {}),
-
-      }
-
-    : null;
-
   return {
 
     ...note,
@@ -190,7 +172,7 @@ function normalize(note: Note): Note {
 
     color: NOTE_COLORS.includes(note.color as NoteColor) ? note.color : "blue",
 
-    schedule,
+    schedule: sanitizeSchedule(note.schedule),
 
     updatedAt: new Date().toISOString(),
 
@@ -444,6 +426,8 @@ export default function App() {
 
   const [notice, setNotice] = useState<Notice | null>(null);
 
+  const [confirmAsk, setConfirmAsk] = useState<{ title: string; body?: string; actions: ConfirmAction[] } | null>(null);
+
   const noticeSeq = useRef(0);
 
   const showNotice = (message: string, opts?: { undo?: () => void; icon?: IconName }) => {
@@ -548,6 +532,8 @@ export default function App() {
         if (filter === "checklists" && n.type !== "checklist") return false;
 
         if (filter === "pinned" && !n.pinned) return false;
+
+        if (filter === "done" && !(n.type === "checklist" && n.items.some((i) => i.done))) return false;
 
         if (filter === "today") { if (!occursOnDate(n.schedule, today)) return false; }
 
@@ -821,7 +807,11 @@ export default function App() {
 
     a.download = `notecheck-backup-${new Date().toISOString().slice(0, 10)}.json`;
 
+    document.body.appendChild(a);
+
     a.click();
+
+    a.remove();
 
     URL.revokeObjectURL(url);
 
@@ -839,41 +829,67 @@ export default function App() {
 
       const rawNotes = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.notes) ? parsed.notes : null;
 
-      if (!rawNotes) { window.alert("Invalid backup file."); return; }
+      if (!rawNotes) { showNotice("Invalid backup file", { icon: "close" }); return; }
 
       const imported = rawNotes.map(migrateNote).filter(isMeaningful);
 
-      if (imported.length === 0) { window.alert("No valid notes found in that file."); return; }
+      if (imported.length === 0) { showNotice("No valid notes in that file", { icon: "close" }); return; }
 
-      const merge = window.confirm(`Import ${imported.length} item(s)?\n\nOK = merge into existing notes.\nCancel = replace existing notes.`);
+      setConfirmAsk({
 
-      if (merge) {
+        title: `Import ${imported.length} item${imported.length === 1 ? "" : "s"}?`,
 
-        setNotes((prev) => {
+        body: "Merge keeps your current notes. Replace overwrites them with the backup.",
 
-          const byId = new Map(prev.map((n) => [n.id, n]));
+        actions: [
 
-          for (const n of imported) byId.set(n.id, n);
+          {
 
-          return Array.from(byId.values());
+            label: "Merge",
 
-        });
+            onSelect: () => {
 
-        showNotice("Backup imported (" + imported.length + ")");
+              setNotes((prev) => {
 
-      } else if (window.confirm("Replace all existing notes with this backup?")) {
+                const byId = new Map(prev.map((n) => [n.id, n]));
 
-        setNotes(imported);
+                for (const n of imported) byId.set(n.id, n);
 
-        closeEditor();
+                return Array.from(byId.values());
 
-        showNotice("Backup restored");
+              });
 
-      }
+              showNotice("Backup imported (" + imported.length + ")");
+
+            },
+
+          },
+
+          {
+
+            label: "Replace",
+
+            tone: "danger",
+
+            onSelect: () => {
+
+              setNotes(imported);
+
+              closeEditor();
+
+              showNotice("Backup restored");
+
+            },
+
+          },
+
+        ],
+
+      });
 
     } catch {
 
-      window.alert("Could not read that backup file.");
+      showNotice("Could not read that backup file", { icon: "close" });
 
     }
 
@@ -881,15 +897,35 @@ export default function App() {
 
   const clearAllData = () => {
 
-    if (window.confirm("Delete all notes and checklists from this device? This can't be undone.")) {
+    setConfirmAsk({
 
-      setNotes([]);
+      title: "Clear all data?",
 
-      closeEditor();
+      body: "Removes every note and checklist from this device. This can't be undone.",
 
-      showNotice("All data cleared");
+      actions: [
 
-    }
+        {
+
+          label: "Clear all",
+
+          tone: "danger",
+
+          onSelect: () => {
+
+            setNotes([]);
+
+            closeEditor();
+
+            showNotice("All data cleared");
+
+          },
+
+        },
+
+      ],
+
+    });
 
   };
 
@@ -1040,7 +1076,7 @@ export default function App() {
 
             </button>
 
-            <button className={`summary-card ${filter === 'all' && !query ? 'is-active' : ''}`} aria-pressed={filter === 'all' && !query} onClick={() => { setFilter('all'); setQuery(''); }}>
+            <button className={`summary-card ${filter === 'done' ? 'is-active' : ''}`} aria-pressed={filter === 'done'} onClick={() => { setFilter('done'); setQuery(''); }}>
 
               <div key={stats.done} className="summary-value ok">{stats.done}</div>
 
@@ -1599,6 +1635,22 @@ export default function App() {
           onDelete={deleteEditing}
 
           onChange={setEditing}
+
+        />
+
+      )}
+
+      {confirmAsk && (
+
+        <ConfirmSheet
+
+          title={confirmAsk.title}
+
+          body={confirmAsk.body}
+
+          onCancel={() => setConfirmAsk(null)}
+
+          actions={confirmAsk.actions.map((a) => ({ ...a, onSelect: () => { setConfirmAsk(null); a.onSelect(); } }))}
 
         />
 

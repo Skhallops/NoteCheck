@@ -2473,3 +2473,14 @@ img, svg, video { max-width: 100%; }
   .editor-modal .schedule-field { padding: 10px; }
   .editor-modal .toolbar-group { padding: 4px; }
 }
+
+/* ===== v0.3.6 confirm sheet and accessible reorder ===== */
+.confirm-sheet { max-width: 480px; }
+.confirm-header { padding-bottom: 12px; }
+.confirm-body { padding-top: 14px; padding-bottom: 8px; }
+.confirm-body p { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.55; }
+.confirm-footer { justify-content: flex-end; }
+.confirm-footer .footer-actions { flex: 1 1 auto; }
+
+.check-item.moving { border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
+.check-item.moving .drag-handle { background: var(--accent-soft); color: var(--accent-strong); }
