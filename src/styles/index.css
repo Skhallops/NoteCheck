@@ -2452,3 +2452,24 @@ img, svg, video { max-width: 100%; }
 .note-detail-sheet.collapsed .note-detail-head-actions .icon-btn:first-child svg { transform: rotate(180deg); }
 
 .save-banner { flex-wrap: wrap; }
+
+/* Short viewports (on-screen keyboard open, or landscape): keep the editor usable. */
+@media (max-height: 560px) {
+  .editor-modal {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  .editor-modal .modal-header { padding: 10px 12px 8px; }
+  .editor-modal .modal-header::before { display: none; }
+  .editor-modal .modal-header h2 { font-size: 15px; }
+  .editor-modal .modal-body { padding: 10px 12px; gap: 10px; }
+  .editor-modal .modal-footer { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .editor-modal .footer-actions .ghost-btn,
+  .editor-modal .footer-actions .primary-btn { min-height: 40px; }
+  .editor-modal .field textarea { min-height: 84px; }
+  .editor-modal .schedule-field { padding: 10px; }
+  .editor-modal .toolbar-group { padding: 4px; }
+}
