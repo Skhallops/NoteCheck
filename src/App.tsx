@@ -220,6 +220,13 @@ function isDueToday(note: Note, today: string) {
 
 }
 
+/** A checklist with every item done is finished; notes have no done state. */
+function isOpenNote(note: Note) {
+
+  return note.type !== "checklist" || note.items.length === 0 || note.items.some((i) => !i.done);
+
+}
+
 function relativeDayLabel(dateKey: string, today: string) {
 
   if (!isValidDateKey(dateKey)) return "";
@@ -535,9 +542,9 @@ export default function App() {
 
         if (filter === "done" && !(n.type === "checklist" && n.items.some((i) => i.done))) return false;
 
-        if (filter === "today") { if (!occursOnDate(n.schedule, today)) return false; }
+        if (filter === "today" && (!isDueToday(n, today) || !isOpenNote(n))) return false;
 
-        if (filter === "overdue") { if (!isOverdue(n, today)) return false; }
+        if (filter === "overdue" && (!isOverdue(n, today) || !isOpenNote(n))) return false;
 
         if (!q) return true;
 
@@ -548,6 +555,9 @@ export default function App() {
       })
 
       .sort((a, b) => {
+
+        // Pinned items lead every section and every sort mode.
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
 
         if (sortMode === "title") return (a.title || "Untitled").localeCompare(b.title || "Untitled") || +new Date(b.updatedAt) - +new Date(a.updatedAt);
 
@@ -561,25 +571,19 @@ export default function App() {
 
   const stats = useMemo(() => {
 
+    const open = notes.filter(isOpenNote);
+
     const checklists = notes.filter((n) => n.type === "checklist");
 
     const items = checklists.flatMap((n) => n.items);
 
-    const overdue = notes.filter((n) => isOverdue(n, today)).length;
-
-    const dueToday = notes.filter((n) => isDueToday(n, today)).length;
-
     return {
-
-      total: notes.length,
-
-      pinned: notes.filter((n) => n.pinned).length,
 
       done: items.filter((i) => i.done).length,
 
-      overdue,
+      overdue: open.filter((n) => isOverdue(n, today)).length,
 
-      dueToday,
+      dueToday: open.filter((n) => isDueToday(n, today)).length,
 
     };
 
@@ -725,7 +729,8 @@ export default function App() {
 
   const togglePin = (id: string) => {
 
-    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned, updatedAt: new Date().toISOString() } : n)));
+    // Pinning is not an edit: it must not change updatedAt (or the "Edited" date and sort order).
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)));
 
   };
 
@@ -1060,7 +1065,7 @@ export default function App() {
 
           <div className="summary-row" role="group" aria-label="Overview">
 
-            <button className={`summary-card ${filter === 'overdue' ? 'is-active' : ''}`} aria-pressed={filter === 'overdue'} onClick={() => { setFilter('overdue'); setQuery(''); }}>
+            <button className={`summary-card ${filter === 'overdue' ? 'is-active' : ''}`} aria-pressed={filter === 'overdue'} onClick={() => { setFilter((f) => (f === 'overdue' ? 'all' : 'overdue')); setQuery(''); }}>
 
               <div key={stats.overdue} className="summary-value warn">{stats.overdue}</div>
 
@@ -1068,7 +1073,7 @@ export default function App() {
 
             </button>
 
-            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} aria-pressed={filter === 'today'} onClick={() => { setFilter('today'); setQuery(''); }}>
+            <button className={`summary-card ${filter === 'today' ? 'is-active' : ''}`} aria-pressed={filter === 'today'} onClick={() => { setFilter((f) => (f === 'today' ? 'all' : 'today')); setQuery(''); }}>
 
               <div key={stats.dueToday} className="summary-value accent">{stats.dueToday}</div>
 
@@ -1076,7 +1081,7 @@ export default function App() {
 
             </button>
 
-            <button className={`summary-card ${filter === 'done' ? 'is-active' : ''}`} aria-pressed={filter === 'done'} onClick={() => { setFilter('done'); setQuery(''); }}>
+            <button className={`summary-card ${filter === 'done' ? 'is-active' : ''}`} aria-pressed={filter === 'done'} onClick={() => { setFilter((f) => (f === 'done' ? 'all' : 'done')); setQuery(''); }}>
 
               <div key={stats.done} className="summary-value ok">{stats.done}</div>
 
