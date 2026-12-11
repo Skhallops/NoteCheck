@@ -26,6 +26,8 @@ import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, Vie
 
 import { uid } from "./utils/id";
 
+import { purgeExpiredTrash } from "./utils/trash";
+
 import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
 
 type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned" | "done";
@@ -155,6 +157,8 @@ function migrateNote(n: any): Note {
     ...(isValidDateKey(src.checklistResetAt) ? { checklistResetAt: src.checklistResetAt } : {}),
 
     ...(typeof src.completedAt === "string" ? { completedAt: src.completedAt } : {}),
+
+    ...(typeof src.deletedAt === "string" && src.deletedAt ? { deletedAt: src.deletedAt } : {}),
 
   };
 
@@ -394,7 +398,10 @@ export default function App() {
 
   const [storedNotes, setStoredNotes, saveError] = useLocalStorageState<Note[]>("notes", seedNotes);
 
-  const notes = useMemo(() => (Array.isArray(storedNotes) ? storedNotes : []).map(migrateNote), [storedNotes]);
+  const allNotes = useMemo(() => (Array.isArray(storedNotes) ? storedNotes : []).map(migrateNote), [storedNotes]);
+
+  // Trashed items stay recoverable but disappear from every list, stat and section.
+  const notes = useMemo(() => allNotes.filter((n) => !n.deletedAt), [allNotes]);
 
   const setNotes: typeof setStoredNotes = (value) => {
 
@@ -522,12 +529,13 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [today]);
 
-  // A repeating checklist starts each occurrence fresh, at the day boundary.
+  // Daily housekeeping: drop expired trash, then start repeating checklists fresh.
   useEffect(() => {
     setNotes((prev) => {
-      let changed = false;
-      const next = prev.map((n) => {
-        if (n.type !== "checklist" || !n.schedule || (n.schedule.repeat || "none") === "none") return n;
+      const base = purgeExpiredTrash(prev);
+      let changed = base !== prev;
+      const next = base.map((n) => {
+        if (n.deletedAt || n.type !== "checklist" || !n.schedule || (n.schedule.repeat || "none") === "none") return n;
         if (!occursOnDate(n.schedule, today) || n.checklistResetAt === today) return n;
         changed = true;
         return { ...n, checklistResetAt: today, items: n.items.map((i) => (i.done ? { ...i, done: false } : i)) };
@@ -707,11 +715,11 @@ export default function App() {
 
       if (!isNew) {
 
-        const removed = notes.find((n) => n.id === next.id);
+        const stamp = new Date().toISOString();
 
-        setNotes((prev) => prev.filter((n) => n.id !== next.id));
+        setNotes((prev) => prev.map((n) => (n.id === next.id ? { ...n, deletedAt: stamp } : n)));
 
-        if (removed) showNotice("Item deleted", { undo: () => setNotes((prev) => (prev.some((n) => n.id === removed.id) ? prev : [removed, ...prev])) });
+        showNotice("Moved to trash", { undo: () => setNotes((prev) => prev.map((n) => (n.id === next.id ? { ...n, deletedAt: undefined } : n))) });
 
       }
 
@@ -741,12 +749,54 @@ export default function App() {
 
     const removed = editing;
 
-    setNotes((prev) => prev.filter((n) => n.id !== removed.id));
+    const stamp = new Date().toISOString();
+
+    setNotes((prev) => prev.map((n) => (n.id === removed.id ? { ...n, deletedAt: stamp } : n)));
 
     closeEditor();
 
-    showNotice("Item deleted", {
-      undo: () => setNotes((prev) => (prev.some((n) => n.id === removed.id) ? prev : [removed, ...prev])),
+    showNotice("Moved to trash", {
+      undo: () => setNotes((prev) => prev.map((n) => (n.id === removed.id ? { ...n, deletedAt: undefined } : n))),
+    });
+
+  };
+
+  const restoreTrash = (id: string) => {
+
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, deletedAt: undefined } : n)));
+
+    showNotice("Restored from trash");
+
+  };
+
+  const emptyTrash = () => {
+
+    setConfirmAsk({
+
+      title: "Empty trash?",
+
+      body: "Items in the trash will be permanently deleted.",
+
+      actions: [
+
+        {
+
+          label: "Empty trash",
+
+          tone: "danger",
+
+          onSelect: () => {
+
+            setNotes((prev) => prev.filter((n) => !n.deletedAt));
+
+            showNotice("Trash emptied");
+
+          },
+
+        },
+
+      ],
+
     });
 
   };
@@ -1315,6 +1365,12 @@ export default function App() {
           onClearAll={clearAllData}
 
           noteCount={notes.length}
+
+          trash={allNotes.filter((n) => n.deletedAt)}
+
+          onRestoreNote={restoreTrash}
+
+          onEmptyTrash={emptyTrash}
 
         />
 

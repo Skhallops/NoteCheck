@@ -1,5 +1,6 @@
-import { AccentColor, ThemeMode, ViewMode } from "../types";
+import { AccentColor, Note, ThemeMode, ViewMode } from "../types";
 import Icon from "./Icon";
+import pkg from "../../package.json";
 
 interface Props {
   theme: ThemeMode;
@@ -12,7 +13,15 @@ interface Props {
   onImport: (file: File) => void;
   onClearAll: () => void;
   noteCount: number;
+  trash: Note[];
+  onRestoreNote: (id: string) => void;
+  onEmptyTrash: () => void;
 }
+
+const deletedLabel = (iso?: string) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "recently";
+};
 
 const ACCENTS: { id: AccentColor; label: string }[] = [
   { id: "blue", label: "Blue" },
@@ -33,6 +42,9 @@ export default function Settings({
   onImport,
   onClearAll,
   noteCount,
+  trash,
+  onRestoreNote,
+  onEmptyTrash,
 }: Props) {
   return (
     <div className="settings-grid settings-compact" style={{ paddingBottom: 92 }}>
@@ -179,6 +191,41 @@ export default function Settings({
         </div>
       </section>
 
+      {trash.length > 0 && (
+        <section className="setting-card">
+          <div className="setting-card-head">
+            <div>
+              <p className="eyebrow">Data</p>
+              <h3>Trash</h3>
+              <p>Deleted items are kept for 30 days.</p>
+            </div>
+            <span className="setting-count">{trash.length}</span>
+          </div>
+          <div className="setting-rows">
+            {trash.map((n) => (
+              <div className="setting-row" key={n.id}>
+                <div className="setting-row-main">
+                  <span className="setting-label">{n.title || (n.type === "checklist" ? "Untitled checklist" : "Untitled note")}</span>
+                  <span className="setting-desc">Deleted {deletedLabel(n.deletedAt)}</span>
+                </div>
+                <div className="setting-row-control">
+                  <button className="ghost-btn setting-action-btn" onClick={() => onRestoreNote(n.id)}>Restore</button>
+                </div>
+              </div>
+            ))}
+            <div className="setting-row">
+              <div className="setting-row-main">
+                <span className="setting-label danger-text">Empty trash</span>
+                <span className="setting-desc">Permanently deletes everything above.</span>
+              </div>
+              <div className="setting-row-control">
+                <button className="danger-btn setting-action-btn" onClick={onEmptyTrash}>Empty</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="setting-card about-card">
         <div className="setting-card-head" style={{ marginBottom: 0 }}>
           <div>
@@ -186,6 +233,7 @@ export default function Settings({
             <h3>NoteCheck</h3>
             <p>Notes &amp; checklists that stay on your device.</p>
           </div>
+          <span className="setting-count">v{pkg.version}</span>
         </div>
         <div className="about-facts" role="list" aria-label="App properties">
           <span className="about-fact" role="listitem">Local-first</span>

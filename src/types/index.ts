@@ -30,6 +30,8 @@ export interface Note {
   checklistResetAt?: string;
   /** Set when the user marks the item complete; it leaves overdue/today lists. */
   completedAt?: string;
+  /** Set when the item is moved to trash; it is hidden everywhere else. */
+  deletedAt?: string;
   updatedAt: string;
   createdAt: string;
 }
