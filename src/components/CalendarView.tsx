@@ -3,6 +3,7 @@ import { Note, NoteType } from "../types";
 import { addMonths, formatSchedule, isActiveChecklist, notesForDate, scheduleStatus, startOfMonth, toDateKey } from "../utils/schedule";
 import { useReturnFocus, useFocusTrap } from "../hooks/useDialogFocus";
 import { useBackToClose } from "../hooks/useBackToClose";
+import { useSheetDrag } from "../hooks/useSheetDrag";
 import Icon from "./Icon";
 
 interface Props {
@@ -20,10 +21,13 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
   const addBtnRef = useRef<HTMLButtonElement | null>(null);
   const dayTriggerRef = useRef<HTMLElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const dayGrabRef = useRef<HTMLDivElement | null>(null);
 
   useReturnFocus(sheetOpen, dayTriggerRef);
 
   useFocusTrap(sheetRef, sheetOpen);
+
+  useSheetDrag(sheetRef, dayGrabRef, () => setSheetOpen(false), sheetOpen);
 
   useBackToClose(sheetOpen, () => setSheetOpen(false));
 
@@ -151,7 +155,7 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
       {sheetOpen && selectedDate && (
         <div className="day-sheet-backdrop" role="presentation" data-modal-open onClick={(e) => { if (e.target === e.currentTarget) setSheetOpen(false); }}>
           <div ref={sheetRef} className="day-sheet" role="dialog" aria-modal="true" aria-labelledby="day-sheet-title">
-            <div className="day-sheet-handle" aria-hidden="true" />
+            <div className="sheet-grab" ref={dayGrabRef} aria-hidden="true"><span /></div>
             <div className="day-sheet-head">
               <div className="day-sheet-title-wrap">
                 <p className="eyebrow">Selected day</p>

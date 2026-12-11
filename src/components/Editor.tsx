@@ -5,6 +5,7 @@ import { uid } from "../utils/id";
 import { normalizeDays, toDateKey } from "../utils/schedule";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useBackToClose } from "../hooks/useBackToClose";
+import { useSheetDrag } from "../hooks/useSheetDrag";
 import Icon from "./Icon";
 
 interface Props {
@@ -72,6 +73,10 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   requestCloseRef.current = requestClose;
 
   useBackToClose(true, () => requestCloseRef.current());
+
+  const grabRef = useRef<HTMLDivElement | null>(null);
+
+  useSheetDrag(modalRef, grabRef, () => requestCloseRef.current());
 
   useEffect(() => { setTagsDraft(note.tags.join(", ")); }, [note.id, isNew]);
 
@@ -345,6 +350,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   return (
     <div className="modal-backdrop" data-modal-open onClick={(e) => e.target === e.currentTarget && requestClose()}>
       <div ref={modalRef} className="modal editor-modal" role="dialog" aria-modal="true" aria-label={isNew ? "Create item" : "Edit item"}>
+        <div className="sheet-grab" ref={grabRef} aria-hidden="true"><span /></div>
         <div className="modal-header">
           <h2>{isNew ? "Create" : "Edit"} {note.type === "checklist" ? "checklist" : "note"}</h2>
           <button className="icon-btn" type="button" onClick={requestClose} aria-label="Close">

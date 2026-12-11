@@ -20,6 +20,8 @@ import { useDialogFocus } from "./hooks/useDialogFocus";
 
 import { useBackToClose } from "./hooks/useBackToClose";
 
+import { useSheetDrag } from "./hooks/useSheetDrag";
+
 import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
 
 import { uid } from "./utils/id";
@@ -152,6 +154,8 @@ function migrateNote(n: any): Note {
 
     ...(isValidDateKey(src.checklistResetAt) ? { checklistResetAt: src.checklistResetAt } : {}),
 
+    ...(typeof src.completedAt === "string" ? { completedAt: src.completedAt } : {}),
+
   };
 
 }
@@ -220,10 +224,16 @@ function isDueToday(note: Note, today: string) {
 
 }
 
-/** A checklist with every item done is finished; notes have no done state. */
+/** A checklist with every item done is finished, and so is an explicitly completed item. */
+function isCompleted(note: Note) {
+
+  return !!note.completedAt || (note.type === "checklist" && note.items.length > 0 && note.items.every((i) => i.done));
+
+}
+
 function isOpenNote(note: Note) {
 
-  return note.type !== "checklist" || note.items.length === 0 || note.items.some((i) => !i.done);
+  return !isCompleted(note);
 
 }
 
@@ -260,11 +270,13 @@ function NoteDetail({
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
+  const grabRef = useRef<HTMLDivElement | null>(null);
+
   useDialogFocus(panelRef);
 
   useBackToClose(true, onClose);
 
-  const [collapsed, setCollapsed] = useState(false);
+  useSheetDrag(panelRef, grabRef, onClose);
 
   useEffect(() => {
     panelRef.current?.focus();
@@ -291,7 +303,8 @@ function NoteDetail({
 
   return (
     <div className="modal-backdrop note-detail-backdrop" data-modal-open role="dialog" aria-modal="true" aria-labelledby="note-detail-title" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal note-detail-sheet ${collapsed ? "collapsed" : ""}`} ref={panelRef} tabIndex={-1}>
+      <div className="modal note-detail-sheet" ref={panelRef} tabIndex={-1}>
+        <div className="sheet-grab" ref={grabRef} aria-hidden="true"><span /></div>
         <div className="modal-header note-detail-header">
           <div className="note-detail-head-main">
             <p className="eyebrow">{note.type === "checklist" ? "Checklist overview" : "Note overview"}</p>
@@ -299,13 +312,11 @@ function NoteDetail({
             <div className="note-meta">
               <span className={`badge ${note.type === "checklist" ? "accent" : ""}`}>{note.type}</span>
               {statusLabel && <span className={`badge ${status === "overdue" ? "warn" : status === "today" ? "accent" : ""}`}>{statusLabel}</span>}
+              {note.completedAt && <span className="badge done">Completed</span>}
               {note.schedule?.date && <span className="meta-muted">{formatSchedule(note.schedule)}</span>}
             </div>
           </div>
           <div className="note-detail-head-actions">
-            <button className="icon-btn" aria-label={collapsed ? "Expand details" : "Minimize details"} aria-expanded={!collapsed} title={collapsed ? "Expand" : "Minimize"} onClick={() => setCollapsed((v) => !v)}>
-              <Icon name="chevron-down" size={20} />
-            </button>
             <button className="icon-btn" aria-label="Close details" onClick={onClose}>
               <Icon name="close" size={20} />
             </button>
@@ -581,6 +592,8 @@ export default function App() {
 
       done: items.filter((i) => i.done).length,
 
+      totalItems: items.length,
+
       overdue: open.filter((n) => isOverdue(n, today)).length,
 
       dueToday: open.filter((n) => isDueToday(n, today)).length,
@@ -607,7 +620,11 @@ export default function App() {
 
     const others: Note[] = [];
 
+    const completed: Note[] = [];
+
     for (const n of visibleNotes) {
+
+      if (isCompleted(n)) { completed.push(n); continue; }
 
       const status = scheduleStatus(n.schedule, today);
 
@@ -634,6 +651,8 @@ export default function App() {
     if (pinned.length) sections.push({ key: "pinned", title: "Pinned", subtitle: "Quick access", items: pinned });
 
     if (others.length) sections.push({ key: "notes", title: "Notes", subtitle: "Everything else", items: others });
+
+    if (completed.length) sections.push({ key: "completed", title: "Completed", subtitle: "Finished items", items: completed });
 
     return sections.length ? sections : [{ key: "empty", title: "Recent", subtitle: "0 items", items: [] }];
 
@@ -731,6 +750,24 @@ export default function App() {
 
     // Pinning is not an edit: it must not change updatedAt (or the "Edited" date and sort order).
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)));
+
+  };
+
+  const toggleComplete = (id: string) => {
+
+    const note = notes.find((n) => n.id === id);
+
+    if (!note) return;
+
+    const wasCompleted = !!note.completedAt;
+
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, completedAt: wasCompleted ? undefined : new Date().toISOString() } : n)));
+
+    showNotice(wasCompleted ? "Reopened" : "Marked complete", {
+
+      undo: () => setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, completedAt: note.completedAt } : n))),
+
+    });
 
   };
 
@@ -1083,7 +1120,7 @@ export default function App() {
 
             <button className={`summary-card ${filter === 'done' ? 'is-active' : ''}`} aria-pressed={filter === 'done'} onClick={() => { setFilter((f) => (f === 'done' ? 'all' : 'done')); setQuery(''); }}>
 
-              <div key={stats.done} className="summary-value ok">{stats.done}</div>
+              <div key={`${stats.done}/${stats.totalItems}`} className="summary-value ok">{stats.done}<span className="summary-total">/{stats.totalItems}</span></div>
 
               <div className="summary-label">Tasks done</div>
 
@@ -1403,6 +1440,8 @@ export default function App() {
 
                                   {statusLabel && <span className={`badge ${status === "overdue" ? "warn" : status === "today" ? "accent" : ""}`}>{statusLabel}</span>}
 
+                                  {note.completedAt && <span className="badge done">Completed</span>}
+
                                   {note.schedule?.date && <span className="meta-muted">{formatSchedule(note.schedule)}</span>}
 
                                 </div>
@@ -1410,6 +1449,28 @@ export default function App() {
                               </div>
 
                               <div className="card-actions">
+
+                                {(note.schedule?.date || note.completedAt) && (
+
+                                  <button
+
+                                    className={`pin-btn complete-btn ${note.completedAt ? "is-completed" : ""}`}
+
+                                    aria-label={note.completedAt ? "Reopen item" : "Mark item complete"}
+
+                                    aria-pressed={!!note.completedAt}
+
+                                    onClick={(e) => { e.stopPropagation(); toggleComplete(note.id); }}
+
+                                    title={note.completedAt ? "Reopen" : "Complete"}
+
+                                  >
+
+                                    <Icon name="check" size={18} />
+
+                                  </button>
+
+                                )}
 
                                 <button
 
