@@ -45,7 +45,7 @@
 
   --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  --nav-height: 64px;
+  --nav-height: 72px;
 }
 
 [data-theme="dark"] {
@@ -162,11 +162,6 @@ html, body, #root {
   margin: 0;
   width: 100%;
   max-width: 100%;
-}
-
-html, body {
-  overflow-x: hidden;
-  overflow-x: clip;
 }
 
 body {
@@ -583,13 +578,6 @@ a { color: var(--accent-strong); }
   font-size: 13px;
 }
 
-.notes-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  min-width: 0;
-}
-
 .note-card {
   min-width: 0;
   display: flex;
@@ -700,19 +688,6 @@ a { color: var(--accent-strong); }
 .pin-btn.is-pinned {
   background: var(--accent-soft);
   color: var(--accent-strong);
-}
-
-.note-preview {
-  margin: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 14px;
-  line-height: 1.55;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 
 
@@ -1003,7 +978,7 @@ a { color: var(--accent-strong); }
   width: 38px;
   height: 4px;
   border-radius: var(--radius-pill);
-  background: var(--border-strong);
+  background: var(--text-muted);
   transform: translateX(-50%);
 }
 
@@ -1348,10 +1323,6 @@ a { color: var(--accent-strong); }
 
 .calendar-cell.muted { color: var(--text-muted); }
 .calendar-cell.muted .calendar-day { font-weight: 550; }
-.calendar-cell.selected {
-  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
-  background: var(--accent-soft);
-}
 
 .calendar-cell-top {
   display: flex;
@@ -1394,10 +1365,6 @@ a { color: var(--accent-strong); }
   background: var(--accent);
 }
 
-.dot.done { background: var(--text-muted); opacity: 0.55; }
-.dot.warn { background: #d18a00; }
-.dot.today { background: var(--accent); box-shadow: 0 0 0 2px var(--bg-elev); }
-
 .dot-more {
   margin-left: 1px;
   color: var(--text-muted);
@@ -1430,8 +1397,6 @@ a { color: var(--accent-strong); }
   background: var(--bg);
   flex-wrap: wrap;
 }
-
-.day-item-main { min-width:0; display: grid; gap: 4px; }
 .day-item-title {
   display: flex;
   align-items: center;
@@ -1872,9 +1837,7 @@ img, svg, video { max-width: 100%; }
 /* grid card keeps existing feel but more adaptive */
 .note-card { min-width: 0; }
 .note-card-header { min-width: 0; }
-.note-card-title { min-width: 0; }
 .note-card-title h3 { overflow-wrap: anywhere; }
-.note-preview { overflow-wrap: anywhere; }
 
 /* schedule day picker */
 .day-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
@@ -1936,15 +1899,12 @@ img, svg, video { max-width: 100%; }
 
 
 .search-input input { min-width: 0; width: 100%; }
-.chip-row { min-width: 0; }
 .segmented { max-width: 100%; }
 .segmented button { min-width: 0; }
 .calendar-cell { min-width: 0; }
 .calendar-cell .calendar-day { width: 34px; height: 34px; font-size: 15px; }@media (max-width: 430px){
-  .calendar-cell { min-height: 60px; }
   .calendar-cell .calendar-day { width: 32px; height: 32px; font-size: 14px; }
 }
-.modal { max-width: min(100%, 760px); }
 .modal-body { overflow-x: hidden; }
 .modal-footer .danger-btn, .modal-footer .primary-btn, .modal-footer .ghost-btn { white-space: nowrap; max-width: 100%; }@media (max-width: 359px){
   .schedule-grid { grid-template-columns: 1fr; }
@@ -1986,7 +1946,6 @@ img, svg, video { max-width: 100%; }
 
 .day-pill { min-width: 0; }
 .field-hint { overflow-wrap: anywhere; }@media (max-width: 360px){
-  .calendar-weekday { font-size: 10px; }
   .day-picker { gap: 4px; }
 }
 
@@ -2010,7 +1969,6 @@ img, svg, video { max-width: 100%; }
   /* calendar fit */
   .calendar { padding: 8px 4px 10px; }
   .calendar-weekdays, .calendar-grid { gap: 2px; }
-  .calendar-cell { min-height: 48px; padding: 2px 0; }
   .calendar-day { width: 28px; height: 28px; font-size: 12px; }
   .calendar-header { padding: 4px 4px 0; }
   .calendar-cell { min-height: 46px; padding: 2px 0; }
@@ -2049,7 +2007,6 @@ img, svg, video { max-width: 100%; }
 .note-card-main { min-width:0; display:flex; flex-direction:column; gap: 10px; }
 .card-accent { position:absolute; left:0; top:0; bottom:0; width: 4px; background: #7ea7f2; }
 .notes-grid:not(.list) .card-accent { top:0; left:0; right:0; bottom:auto; width:auto; height:4px; }
-.notes-grid:not(.list) .note-card { padding-top: 18px; }
 .notes-grid.list .note-card .card-accent { left:0; top:10px; bottom:10px; width:4px; border-radius:999px; }
 
 .color-blue .card-accent, .card-accent.color-blue { background:#5a96f5; }
@@ -2506,9 +2463,9 @@ img, svg, video { max-width: 100%; }
   touch-action: none;
   cursor: grab;
 }
-.sheet-grab span { width: 38px; height: 4px; border-radius: var(--radius-pill); background: var(--border-strong); }
+.sheet-grab span { width: 38px; height: 4px; border-radius: var(--radius-pill); background: var(--text-muted); }
 .sheet-grab:active { cursor: grabbing; }
 .editor-modal .modal-header::before,
 .note-detail-sheet .modal-header::before { display: none; }
 .day-sheet .sheet-grab { position: static; height: auto; padding: 6px 0 10px; }
-.day-sheet .sheet-grab span { background: color-mix(in srgb, var(--text-muted) 28%, transparent); }
+.day-sheet .sheet-grab span { background: var(--text-muted); }

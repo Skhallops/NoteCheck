@@ -402,7 +402,7 @@ export default function App() {
 
       const prevMigrated = (Array.isArray(prev) ? prev : []).map(migrateNote);
 
-      const next = typeof value === "function" ? (value as any)(prevMigrated) : value;
+      const next = typeof value === "function" ? value(prevMigrated) : value;
 
       return (Array.isArray(next) ? next : prevMigrated).map(migrateNote);
 
@@ -569,6 +569,11 @@ export default function App() {
 
         // Pinned items lead every section and every sort mode.
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+
+        // Finished items trail flat lists; grouped views put them in their own section.
+        const ac = isCompleted(a) ? 1 : 0;
+        const bc = isCompleted(b) ? 1 : 0;
+        if (ac !== bc) return ac - bc;
 
         if (sortMode === "title") return (a.title || "Untitled").localeCompare(b.title || "Untitled") || +new Date(b.updatedAt) - +new Date(a.updatedAt);
 
