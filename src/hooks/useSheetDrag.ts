@@ -24,8 +24,8 @@ export function useSheetDrag(
     let dy = 0;
 
     const settle = () => {
-      sheetEl.style.transition = "translate 220ms var(--ease-out), opacity 220ms var(--ease-out)";
-      sheetEl.style.translate = "0 0";
+      sheetEl.style.transition = "transform 220ms var(--ease-out), opacity 220ms var(--ease-out)";
+      sheetEl.style.transform = "translateY(0)";
       sheetEl.style.opacity = "1";
       window.setTimeout(() => {
         sheetEl.style.transition = "";
@@ -48,7 +48,8 @@ export function useSheetDrag(
     const onMove = (e: PointerEvent) => {
       if (pointerId !== e.pointerId) return;
       dy = Math.max(0, e.clientY - startY);
-      sheetEl.style.translate = `0 ${dy}px`;
+      // transform rather than the newer `translate` property: works on old WebViews too.
+      sheetEl.style.transform = `translateY(${dy}px)`;
       sheetEl.style.opacity = String(Math.max(0.55, 1 - dy / 700));
       if (e.cancelable) e.preventDefault();
     };
