@@ -132,6 +132,7 @@ describe("notesForDate / isActiveChecklist", () => {
   it("treats empty checklists as active", () => {
     expect(isActiveChecklist(note({ type: "checklist", items: [] }))).toBe(true);
     expect(isActiveChecklist(note({ type: "checklist", items: [{ id: "i", text: "x", done: true }] }))).toBe(false);
+    expect(isActiveChecklist(note({ type: "checklist", items: [{ id: "i", text: "x", done: false }], completedAt: "2026-01-05T12:00:00.000Z" }))).toBe(false);
   });
 });
 

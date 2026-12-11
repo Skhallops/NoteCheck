@@ -128,7 +128,7 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
                 <div className="calendar-dots" aria-hidden="true">
                   {dayItems.slice(0, 3).map((n) => {
                     const status = scheduleStatus(n.schedule);
-                    const isDone = n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done);
+                    const isDone = !!n.completedAt || (n.type === "checklist" && n.items.length > 0 && n.items.every((i) => i.done));
                     return (
                       <span
                         key={n.id}
@@ -162,8 +162,8 @@ export default function CalendarView({ notes, onView, onAddForDate }: Props) {
                 <h3 id="day-sheet-title">{selectedLabel}</h3>
                 <p className="page-subtitle">
                   {selectedNotes.length === 0
-                    ? "No active notes or checklists scheduled for this day."
-                    : `${selectedNotes.length} scheduled item${selectedNotes.length === 1 ? "" : "s"} · Active notes & checklists`}
+                    ? "No notes or checklists scheduled for this day."
+                    : `${selectedNotes.length} scheduled item${selectedNotes.length === 1 ? "" : "s"}`}
                 </p>
               </div>
               <button ref={addBtnRef} className="primary-btn" onClick={() => { setSheetOpen(false); onAddForDate(selectedDate, "note"); }}>

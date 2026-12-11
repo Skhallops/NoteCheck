@@ -73,6 +73,7 @@ export function occursOnDate(schedule: Schedule | null | undefined, dateKey: str
 }
 
 export function isActiveChecklist(note: Note): boolean {
+  if (note.completedAt) return false;
   return note.type === "checklist" && (note.items.length === 0 || note.items.some((i) => !i.done));
 }
 

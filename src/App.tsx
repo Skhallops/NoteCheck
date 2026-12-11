@@ -529,16 +529,31 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [today]);
 
-  // Daily housekeeping: drop expired trash, then start repeating checklists fresh.
+  // Daily housekeeping: drop expired trash, restart repeating occurrences fresh.
+  // Completion is per-occurrence for repeating items: a new occurrence day
+  // clears an older completedAt (and resets checklist items).
   useEffect(() => {
     setNotes((prev) => {
       const base = purgeExpiredTrash(prev);
       let changed = base !== prev;
       const next = base.map((n) => {
-        if (n.deletedAt || n.type !== "checklist" || !n.schedule || (n.schedule.repeat || "none") === "none") return n;
-        if (!occursOnDate(n.schedule, today) || n.checklistResetAt === today) return n;
+        if (n.deletedAt || !n.schedule || (n.schedule.repeat || "none") === "none") return n;
+        if (!occursOnDate(n.schedule, today)) return n;
+        const completedDate = n.completedAt ? new Date(n.completedAt) : null;
+        const completedBeforeToday = completedDate ? Number.isNaN(completedDate.getTime()) || toDateKey(completedDate) < today : false;
+        if (n.type === "checklist") {
+          if (n.checklistResetAt === today && !completedBeforeToday) return n;
+          changed = true;
+          return {
+            ...n,
+            checklistResetAt: today,
+            items: n.checklistResetAt === today ? n.items : n.items.map((i) => (i.done ? { ...i, done: false } : i)),
+            ...(completedBeforeToday ? { completedAt: undefined } : {}),
+          };
+        }
+        if (!completedBeforeToday) return n;
         changed = true;
-        return { ...n, checklistResetAt: today, items: n.items.map((i) => (i.done ? { ...i, done: false } : i)) };
+        return { ...n, completedAt: undefined };
       });
       return changed ? next : prev;
     });
@@ -559,7 +574,7 @@ export default function App() {
 
         if (filter === "pinned" && !n.pinned) return false;
 
-        if (filter === "done" && !(n.type === "checklist" && n.items.some((i) => i.done))) return false;
+        if (filter === "done" && !(isCompleted(n) || (n.type === "checklist" && n.items.some((i) => i.done)))) return false;
 
         if (filter === "today" && (!isDueToday(n, today) || !isOpenNote(n))) return false;
 
@@ -890,7 +905,7 @@ export default function App() {
 
       exportedAt: new Date().toISOString(),
 
-      notes: notes.map(migrateNote),
+      notes: allNotes.map(migrateNote),
 
     };
 

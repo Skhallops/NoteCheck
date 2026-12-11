@@ -145,11 +145,11 @@ export default function Settings({
           <div className="setting-row">
             <div className="setting-row-main">
               <span className="setting-label">Export backup</span>
-              <span className="setting-desc">Save a JSON backup file.</span>
+              <span className="setting-desc">Save a JSON backup, including trash.</span>
             </div>
             <div className="setting-row-control">
               <button className="ghost-btn setting-action-btn" onClick={onExport}>
-                <Icon name="check" size={15} />
+                <Icon name="download" size={15} />
                 <span>Export</span>
               </button>
             </div>
@@ -162,10 +162,11 @@ export default function Settings({
             </div>
             <div className="setting-row-control">
               <label className="ghost-btn setting-action-btn file-btn">
-                <Icon name="plus" size={15} />
+                <Icon name="upload" size={15} />
                 <span>Import</span>
                 <input
                   type="file"
+                  aria-label="Import backup file"
                   accept="application/json,.json"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
