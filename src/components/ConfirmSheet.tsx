@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useBackToClose } from "../hooks/useBackToClose";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 
@@ -17,8 +17,17 @@ interface Props {
 
 export default function ConfirmSheet({ title, body, actions, onCancel }: Props) {
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
   useDialogFocus(panelRef);
   useBackToClose(true, onCancel);
+
+  useEffect(() => {
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") cancelRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div
