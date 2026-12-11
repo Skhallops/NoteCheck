@@ -2,6 +2,7 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { ChecklistItem, Note, NoteColor, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
+import { vibrate } from "../utils/haptics";
 import { normalizeDays, toDateKey } from "../utils/schedule";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useBackToClose } from "../hooks/useBackToClose";
@@ -15,6 +16,7 @@ interface Props {
   onSave: (noteOverride?: Note) => void;
   onCancel: () => void;
   onDelete: () => void;
+  tagSuggestions?: string[];
 }
 
 const DAY_OPTIONS: { value: number; label: string; long: string }[] = [
@@ -35,7 +37,7 @@ const COLORS: { value: NoteColor; label: string }[] = [
   { value: "slate", label: "Slate" },
 ];
 
-export default function Editor({ note, isNew, onChange, onSave, onCancel, onDelete }: Props) {
+export default function Editor({ note, isNew, onChange, onSave, onCancel, onDelete, tagSuggestions }: Props) {
   const [newItem, setNewItem] = useState("");
   const [tagsDraft, setTagsDraft] = useState(note.tags.join(", "));
   const [discardPrompt, setDiscardPrompt] = useState(false);
@@ -56,6 +58,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const noteRef = useRef(note);
   noteRef.current = note;
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const saveRef = useRef<() => void>(() => {});
 
   useDialogFocus(modalRef);
 
@@ -91,6 +94,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   };
 
   const updateItem = (id: string, patch: Partial<ChecklistItem>) => {
+    if ("done" in patch) vibrate(8);
     set({ items: noteRef.current.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
   };
   const removeItem = (id: string) => set({ items: noteRef.current.items.filter((i) => i.id !== id) });
@@ -134,6 +138,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveRef.current(); return; }
       if (e.key !== "Escape") return;
       e.stopPropagation();
       if (movingRef.current) { setMovingId(null); return; }
@@ -178,6 +183,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
   const doneCount = note.items.filter((i) => i.done).length;
   const allDone = note.items.length > 0 && doneCount === note.items.length;
+  const dirty = isDirty();
   const toggleAll = () => set({ items: noteRef.current.items.map((i) => ({ ...i, done: !allDone })) });
   const clearCompleted = () => set({ items: noteRef.current.items.filter((i) => !i.done) });
 
@@ -190,6 +196,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     setNewItem("");
     onSave(finalNote);
   };
+  saveRef.current = handleSave;
 
   const cancelLongPress = () => {
     if (longPressTimer.current) { window.clearTimeout(longPressTimer.current); longPressTimer.current = null; }
@@ -353,6 +360,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
         <div className="sheet-grab" ref={grabRef} aria-hidden="true"><span /></div>
         <div className="modal-header">
           <h2>{isNew ? "Create" : "Edit"} {note.type === "checklist" ? "checklist" : "note"}</h2>
+          {dirty && <span className="save-state">Unsaved</span>}
           <button className="icon-btn" type="button" onClick={requestClose} aria-label="Close">
             <Icon name="close" size={18} />
           </button>
@@ -458,7 +466,10 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
           <div className="field">
             <label htmlFor="tags">Tags</label>
-            <input id="tags" type="text" value={tagsDraft} onChange={(e) => setTagsDraft(e.target.value)} onBlur={(e) => commitTags(e.target.value)} placeholder="work, personal, ideas" />
+            <input id="tags" type="text" value={tagsDraft} onChange={(e) => setTagsDraft(e.target.value)} onBlur={(e) => commitTags(e.target.value)} placeholder="work, personal, ideas" list="tag-suggestions" />
+            <datalist id="tag-suggestions">
+              {(tagSuggestions || []).map((t) => <option key={t} value={t} />)}
+            </datalist>
           </div>
 
           <div className="field schedule-field">

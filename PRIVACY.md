@@ -14,7 +14,7 @@ Deleted items stay in the in-app trash for 30 days, then they are removed.
 The app makes no requests to the internet. The Android `INTERNET` permission is declared only because the WebView loads the app's own bundled files from a local origin (`https://localhost`). No external host is contacted.
 
 ## Backups
-You can export your data to a JSON file and import it again. Those files are created and handled only by you, and go wherever you choose to save them.
+You can export your data to a JSON file and import it again. Those files are created and handled only by you, and go wherever you choose to save them. Tapping Share on a note sends only that note's text through the Android share sheet, or copies it to the clipboard as Markdown — nothing is uploaded by the app.
 
 ## Android system backup
 Cloud backup is disabled for this app (`allowBackup="false"`), so your notes are not copied to Google Drive by the operating system.

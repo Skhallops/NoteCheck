@@ -10,7 +10,8 @@ Everything stays on the device: no account, no ads, no tracking, no cloud sync.
 - **Day-based scheduling** - start date, repeats (daily, weekdays, weekly, monthly, custom weekdays) and an optional end date
 - **Calendar planner** - open any day to see its agenda, then add or review items
 - **Read-only overview** before editing, with one-tap edit
-- **Fast retrieval** - search, filter chips, and sort (last edited, created, title)
+- **Fast retrieval** - highlighted search, tap-a-tag filtering, filter chips, and sort (last edited, created, title, due date)
+- **Share a single note** - system share sheet, or copy as Markdown
 - **Overview stats** - overdue, due today and done tasks, each acting as a filter
 - **Completion** - mark items complete so they leave overdue/today; repeating checklists start fresh each day
 - **Undo** on destructive actions, plus a 30-day trash
@@ -31,7 +32,7 @@ Everything stays on the device: no account, no ads, no tracking, no cloud sync.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests (scheduler, storage, trash)
+npm test           # unit tests (scheduler, storage, trash, share, haptics)
 npm run typecheck
 npm run build
 ```

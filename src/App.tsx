@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 
@@ -28,11 +28,15 @@ import { uid } from "./utils/id";
 
 import { purgeExpiredTrash } from "./utils/trash";
 
+import { noteToMarkdown } from "./utils/share";
+
+import { vibrate } from "./utils/haptics";
+
 import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
 
 type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned" | "done";
 
-type SortMode = "updated" | "created" | "title";
+type SortMode = "updated" | "created" | "title" | "due";
 
 type HomeSection = { key: string; title: string; subtitle?: string; items: Note[] };
 
@@ -216,6 +220,22 @@ function checklistProgress(note: Note) {
 
 }
 
+function highlighted(text: string, query: string): ReactNode {
+  const q = query.trim().toLowerCase();
+  if (!q) return text;
+  const lower = text.toLowerCase();
+  const parts: ReactNode[] = [];
+  let i = 0;
+  for (;;) {
+    const idx = lower.indexOf(q, i);
+    if (idx === -1) { parts.push(text.slice(i)); break; }
+    if (idx > i) parts.push(text.slice(i, idx));
+    parts.push(<mark key={`h-${idx}`}>{text.slice(idx, idx + q.length)}</mark>);
+    i = idx + q.length;
+  }
+  return parts;
+}
+
 function isOverdue(note: Note, today: string) {
 
   return scheduleStatus(note.schedule, today) === "overdue";
@@ -266,11 +286,15 @@ function NoteDetail({
   onClose,
   onEdit,
   onToggleChecklistItem,
+  onShare,
+  onTagFilter,
 }: {
   note: Note;
   onClose: () => void;
   onEdit: () => void;
   onToggleChecklistItem: (noteId: string, itemId: string) => void;
+  onShare: (note: Note) => void;
+  onTagFilter: (tag: string) => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -371,7 +395,7 @@ function NoteDetail({
           {note.tags.length > 0 && (
             <div className="detail-block">
               <div className="detail-block-head"><span className="detail-label">Tags</span></div>
-              <div className="tags">{note.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</div>
+              <div className="tags">{note.tags.map((t) => <button type="button" key={t} className="tag tag-btn" aria-label={`Filter by tag ${t}`} onClick={() => onTagFilter(t)}>#{t}</button>)}</div>
             </div>
           )}
 
@@ -386,6 +410,7 @@ function NoteDetail({
         </div>
 
         <div className="modal-footer note-detail-footer">
+          <button className="ghost-btn" onClick={() => onShare(note)}><Icon name="share" size={16} /><span>Share</span></button>
           <button className="ghost-btn" onClick={onClose}>Close</button>
           <button className="primary-btn" onClick={onEdit}><Icon name="edit" size={16} /><span>Edit</span></button>
         </div>
@@ -597,6 +622,12 @@ export default function App() {
         const ac = isCompleted(a) ? 1 : 0;
         const bc = isCompleted(b) ? 1 : 0;
         if (ac !== bc) return ac - bc;
+
+        if (sortMode === "due") {
+          const ad = a.schedule?.date || "9999-12-31";
+          const bd = b.schedule?.date || "9999-12-31";
+          return ad.localeCompare(bd) || +new Date(b.updatedAt) - +new Date(a.updatedAt);
+        }
 
         if (sortMode === "title") return (a.title || "Untitled").localeCompare(b.title || "Untitled") || +new Date(b.updatedAt) - +new Date(a.updatedAt);
 
@@ -831,6 +862,8 @@ export default function App() {
 
     const wasCompleted = !!note.completedAt;
 
+    vibrate(wasCompleted ? 8 : 15);
+
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, completedAt: wasCompleted ? undefined : new Date().toISOString() } : n)));
 
     showNotice(wasCompleted ? "Reopened" : "Marked complete", {
@@ -842,6 +875,8 @@ export default function App() {
   };
 
     const toggleChecklistItem = (noteId: string, itemId: string) => {
+
+    vibrate(8);
 
     setNotes((prev) => prev.map((n) => n.id !== noteId ? n : {
 
@@ -893,6 +928,24 @@ export default function App() {
 
     showNotice("Note duplicated", { undo: () => setNotes((prev) => prev.filter((n) => n.id !== copyId)) });
 
+  };
+
+  const shareNote = async (note: Note) => {
+    const text = noteToMarkdown(note);
+    const title = note.title.trim() || (note.type === "checklist" ? "Untitled checklist" : "Untitled note");
+    try {
+      if (!navigator.share) throw new Error("share-unavailable");
+      await navigator.share({ title, text });
+      return;
+    } catch (e) {
+      if ((e as { name?: string })?.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showNotice("Note copied as Markdown");
+      } catch {
+        showNotice("Sharing unavailable on this device", { icon: "close" });
+      }
+    }
   };
 
   const exportData = () => {
@@ -1305,7 +1358,7 @@ export default function App() {
 
                 <span className="sort-label">Sort</span>
 
-                <span className="sort-value">{sortMode === "updated" ? "Last edited" : sortMode === "created" ? "Date created" : "Title"}</span>
+                <span className="sort-value">{sortMode === "updated" ? "Last edited" : sortMode === "created" ? "Date created" : sortMode === "due" ? "Due date" : "Title"}</span>
 
                 <Icon name="chevron-down" size={14} />
 
@@ -1322,6 +1375,8 @@ export default function App() {
                     ["created", "Date created"],
 
                     ["title", "Title"],
+
+                    ["due", "Due date"],
 
                   ] as [SortMode, string][]).map(([value, label]) => (
 
@@ -1504,7 +1559,7 @@ export default function App() {
 
                                   <span className="note-title-btn">
 
-                                    {note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note")}
+                                    {highlighted(note.title || (note.type === "checklist" ? "Untitled checklist" : "Untitled note"), query)}
 
                                   </span>
 
@@ -1606,7 +1661,7 @@ export default function App() {
 
                             )}
 
-                            <p className="note-preview">{preview(note)}</p>
+                            <p className="note-preview">{highlighted(preview(note), query)}</p>
 
                             {note.type === "checklist" && note.items.length > 0 && (
 
@@ -1628,7 +1683,7 @@ export default function App() {
 
                                     />
 
-                                    <span className="card-check-text">{item.text}</span>
+                                    <span className="card-check-text">{highlighted(item.text, query)}</span>
 
                                   </label>
 
@@ -1664,7 +1719,7 @@ export default function App() {
 
                             <div className="note-card-footer">
 
-                              <div className="tags">{note.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
+                              <div className="tags">{note.tags.slice(0, 3).map((t) => <button type="button" key={t} className="tag tag-btn" aria-label={`Filter by tag ${t}`} onClick={(e) => { e.stopPropagation(); setQuery(t); }}>#{highlighted(t, query)}</button>)}</div>
 
                               <div className="card-foot-right">
 
@@ -1756,6 +1811,10 @@ export default function App() {
 
           onToggleChecklistItem={toggleChecklistItem}
 
+          onShare={shareNote}
+
+          onTagFilter={(tag) => { setQuery(tag); setViewing(null); }}
+
         />
 
       )}
@@ -1777,6 +1836,8 @@ export default function App() {
           onDelete={deleteEditing}
 
           onChange={setEditing}
+
+          tagSuggestions={Array.from(new Set(notes.flatMap((n) => n.tags))).sort()}
 
         />
 

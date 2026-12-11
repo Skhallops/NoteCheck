@@ -202,6 +202,13 @@ a { color: var(--accent-strong); }
   color: var(--text);
 }
 
+mark {
+  background: var(--accent-soft);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
 /* ------------------------------------------------------------------
    App shell + header
    ------------------------------------------------------------------ */
@@ -699,6 +706,8 @@ a { color: var(--accent-strong); }
 
 
 .note-card-footer {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -724,6 +733,12 @@ a { color: var(--accent-strong); }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.tag-btn {
+  border: 0;
+  cursor: pointer;
+  padding: 5px 10px;
 }
 
 .pin {
@@ -1003,6 +1018,20 @@ a { color: var(--accent-strong); }
 }
 
 .modal-header .icon-btn { margin-right: -4px; }
+
+.save-state {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  white-space: nowrap;
+}
 
 .modal-body {
   flex: 1;
