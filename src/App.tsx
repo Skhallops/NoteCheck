@@ -12,6 +12,8 @@ import CreateSheet from "./components/CreateSheet";
 
 import Icon, { type IconName } from "./components/Icon";
 
+import MarkdownView from "./components/MarkdownView";
+
 import Settings from "./components/Settings";
 
 import { seedNotes } from "./data/seed";
@@ -36,7 +38,11 @@ import { isActiveNote, isArchived } from "./utils/archive";
 
 import { toggleAllIds, toggleId } from "./utils/selection";
 
-import { noteToMarkdown } from "./utils/share";
+import { noteToMarkdown, notesToMarkdownBundle } from "./utils/share";
+
+import { collectTags, normalizeTag, removeTagFromNotes, renameTagInNotes } from "./utils/tags";
+
+import { markdownToPlainText } from "./utils/markdown";
 
 import { vibrate } from "./utils/haptics";
 
@@ -215,7 +221,7 @@ function preview(note: Note) {
     if (note.items.length > 0) return "All items completed";
     return "No checklist items yet";
   }
-  return note.content || "No content yet";
+  return markdownToPlainText(note.content, 240) || "No content yet";
 }
 
 function checklistProgress(note: Note) {
@@ -401,7 +407,7 @@ function NoteDetail({
               <div className="detail-block-head">
                 <span className="detail-label">Note</span>
               </div>
-              <p className="detail-note-text">{note.content || "No content yet."}</p>
+              {note.content.trim() ? <MarkdownView content={note.content} /> : <p className="detail-empty">No content yet.</p>}
             </div>
           )}
 
@@ -445,6 +451,7 @@ export default function App() {
   // Archive is a separate shelf: it never mixes into normal lists, stats or the calendar.
   const activeNotes = useMemo(() => notes.filter(isActiveNote), [notes]);
   const archivedNotes = useMemo(() => notes.filter(isArchived), [notes]);
+  const tagSummaries = useMemo(() => collectTags(notes), [notes]);
 
   const setNotes: typeof setStoredNotes = (value) => {
 
@@ -976,6 +983,54 @@ export default function App() {
     });
   };
 
+  const renameTag = (from: string, to: string) => {
+    const target = normalizeTag(to);
+    if (!target) {
+      showNotice("Tag can't be empty", { icon: "close" });
+      return;
+    }
+    const source = normalizeTag(from).toLowerCase();
+    const affected = allNotes.filter((n) => n.tags.some((tag) => normalizeTag(tag).toLowerCase() === source));
+    if (affected.length === 0) return;
+    const before = affected.map((n) => ({ id: n.id, tags: [...n.tags] }));
+    setNotes((prev) => renameTagInNotes(prev, from, target));
+    showNotice(`Renamed tag to #${target}`, {
+      icon: "edit",
+      undo: () => setNotes((prev) => prev.map((n) => {
+        const old = before.find((b) => b.id === n.id);
+        return old ? { ...n, tags: old.tags } : n;
+      })),
+    });
+  };
+
+  const deleteTag = (tag: string) => {
+    const target = normalizeTag(tag);
+    const key = target.toLowerCase();
+    const affectedAll = allNotes.filter((n) => n.tags.some((value) => normalizeTag(value).toLowerCase() === key));
+    const affected = affectedAll.filter((n) => !n.deletedAt);
+    if (!affected.length) return;
+    setConfirmAsk({
+      title: `Remove #${target}?`,
+      body: `The tag will be removed from ${affected.length} item${affected.length === 1 ? "" : "s"}. The notes themselves stay.`,
+      actions: [
+        {
+          label: "Remove tag",
+          tone: "danger",
+          onSelect: () => {
+            const before = affectedAll.map((n) => ({ id: n.id, tags: [...n.tags] }));
+            setNotes((prev) => removeTagFromNotes(prev, target));
+            showNotice(`Tag #${target} removed`, {
+              undo: () => setNotes((prev) => prev.map((n) => {
+                const old = before.find((b) => b.id === n.id);
+                return old ? { ...n, tags: old.tags } : n;
+              })),
+            });
+          },
+        },
+      ],
+    });
+  };
+
   const saveEditor = (noteOverride?: Note) => {
 
     const source = noteOverride ?? editing;
@@ -1181,6 +1236,18 @@ export default function App() {
     }
   };
 
+  const downloadText = (text: string, filename: string, type: string) => {
+    const blob = new Blob([text], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const exportData = () => {
 
     const payload = {
@@ -1195,26 +1262,24 @@ export default function App() {
 
     };
 
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-
-    a.href = url;
-
-    a.download = `notecheck-backup-${new Date().toISOString().slice(0, 10)}.json`;
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    a.remove();
-
-    URL.revokeObjectURL(url);
+    downloadText(JSON.stringify(payload, null, 2), `notecheck-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json");
 
     showNotice("Backup exported");
 
+  };
+
+  const exportMarkdown = () => {
+    const exportable = allNotes.filter((n) => !n.deletedAt);
+    if (exportable.length === 0) {
+      showNotice("Nothing to export yet", { icon: "note" });
+      return;
+    }
+    downloadText(
+      notesToMarkdownBundle(exportable),
+      `notecheck-notes-${new Date().toISOString().slice(0, 10)}.md`,
+      "text/markdown",
+    );
+    showNotice(`Exported ${exportable.length} item${exportable.length === 1 ? "" : "s"} as Markdown`);
   };
 
   const importData = async (file: File) => {
@@ -1675,11 +1740,19 @@ export default function App() {
 
           onExport={exportData}
 
+          onExportMarkdown={exportMarkdown}
+
           onImport={importData}
 
           onClearAll={clearAllData}
 
           noteCount={notes.length}
+
+          tags={tagSummaries}
+
+          onRenameTag={renameTag}
+
+          onDeleteTag={deleteTag}
 
           trash={allNotes.filter((n) => n.deletedAt)}
 

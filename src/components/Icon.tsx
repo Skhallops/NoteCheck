@@ -24,7 +24,12 @@ export type IconName =
   | "upload"
   | "share"
   | "archive"
-  | "select";
+  | "select"
+  | "bold"
+  | "italic"
+  | "heading"
+  | "quote"
+  | "code";
 
 interface Props extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: IconName;
@@ -212,6 +217,36 @@ export default function Icon({ name, size = 20, ...props }: Props) {
         <svg {...svg}>
           <rect x="4" y="4" width="16" height="16" rx="3" />
           <path d="m8 12 2.5 2.5L16 9" />
+        </svg>
+      );
+    case "bold":
+      return (
+        <svg {...svg}>
+          <path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z" />
+        </svg>
+      );
+    case "italic":
+      return (
+        <svg {...svg}>
+          <path d="M14 4h5M5 20h5M14.5 4 9.5 20" />
+        </svg>
+      );
+    case "heading":
+      return (
+        <svg {...svg}>
+          <path d="M6 4v16M18 4v16M6 12h12" />
+        </svg>
+      );
+    case "quote":
+      return (
+        <svg {...svg}>
+          <path d="M4 7h6v5a4 4 0 0 1-4 4M14 7h6v5a4 4 0 0 1-4 4" />
+        </svg>
+      );
+    case "code":
+      return (
+        <svg {...svg}>
+          <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />
         </svg>
       );
     default:

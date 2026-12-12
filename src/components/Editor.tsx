@@ -3,6 +3,8 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { ChecklistItem, Note, NoteColor, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 import { vibrate } from "../utils/haptics";
+import { applyMarkdownAction, type MarkdownAction } from "../utils/markdown";
+import { sortDoneLast } from "../utils/checklist";
 import { normalizeDays, toDateKey } from "../utils/schedule";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useBackToClose } from "../hooks/useBackToClose";
@@ -58,6 +60,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const noteRef = useRef(note);
   noteRef.current = note;
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const saveRef = useRef<() => void>(() => {});
 
   useDialogFocus(modalRef);
@@ -84,6 +87,18 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   useEffect(() => { setTagsDraft(note.tags.join(", ")); }, [note.id, isNew]);
 
   const set = (patch: Partial<Note>) => onChange({ ...noteRef.current, ...patch });
+  const formatContent = (action: MarkdownAction) => {
+    const el = contentRef.current;
+    const current = noteRef.current.content;
+    const edit = applyMarkdownAction(current, el?.selectionStart ?? current.length, el?.selectionEnd ?? current.length, action);
+    set({ content: edit.value });
+    window.requestAnimationFrame(() => {
+      const nextEl = contentRef.current;
+      if (!nextEl) return;
+      nextEl.focus();
+      nextEl.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+    });
+  };
   const setType = (type: NoteType) => {
     if (type === note.type) return;
     set({
@@ -186,6 +201,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const dirty = isDirty();
   const toggleAll = () => set({ items: noteRef.current.items.map((i) => ({ ...i, done: !allDone })) });
   const clearCompleted = () => set({ items: noteRef.current.items.filter((i) => !i.done) });
+  const moveDoneToEnd = () => set({ items: sortDoneLast(noteRef.current.items) });
 
   const handleSave = () => {
     const pendingTags = Array.from(new Set(tagsDraft.split(",").map((t) => t.trim()).filter(Boolean)));
@@ -405,7 +421,32 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
           {note.type === "note" ? (
             <div className="field">
               <label htmlFor="content">Note</label>
-              <textarea id="content" value={note.content} onChange={(e) => set({ content: e.target.value })} placeholder="Write something..." />
+              <div className="md-toolbar" role="group" aria-label="Markdown formatting">
+                <button type="button" className="md-tool" aria-label="Bold" title="Bold" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("bold")}>
+                  <Icon name="bold" size={15} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Italic" title="Italic" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("italic")}>
+                  <Icon name="italic" size={15} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Heading" title="Heading" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("heading")}>
+                  <Icon name="heading" size={15} />
+                </button>
+                <span className="md-tool-sep" aria-hidden="true" />
+                <button type="button" className="md-tool" aria-label="Bullet list" title="Bullet list" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("bullet")}>
+                  <Icon name="list" size={16} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Checklist" title="Checklist" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("task")}>
+                  <Icon name="checklist" size={16} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Quote" title="Quote" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("quote")}>
+                  <Icon name="quote" size={15} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Inline code" title="Inline code" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("code")}>
+                  <Icon name="code" size={15} />
+                </button>
+              </div>
+              <textarea ref={contentRef} id="content" value={note.content} onChange={(e) => set({ content: e.target.value })} placeholder="Write something... Markdown is supported." />
+              <p className="field-hint">Markdown: **bold**, *italic*, `code`, - lists, &gt; quotes.</p>
             </div>
           ) : (
             <div className="field">
@@ -415,6 +456,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                   <div className="checklist-head-actions">
                     <span className="checklist-progress">{doneCount}/{note.items.length} done</span>
                     <button className="ghost-btn compact-btn" type="button" onClick={toggleAll}>{allDone ? "Uncheck all" : "Check all"}</button>
+                    {doneCount > 0 && doneCount < note.items.length && <button className="ghost-btn compact-btn" type="button" onClick={moveDoneToEnd}>Done last</button>}
                     {doneCount > 0 && <button className="ghost-btn compact-btn" type="button" onClick={clearCompleted}>Clear done</button>}
                   </div>
                 )}

@@ -2727,3 +2727,146 @@ img, svg, video { max-width: 100%; }
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .template-card { min-height: 100px; padding: 10px; }
 }
+
+/* ------------------------------------------------------------------
+   Markdown editing and preview
+   ------------------------------------------------------------------ */
+.md-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  width: max-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-soft) 70%, var(--bg-elev));
+}
+
+.md-tool {
+  width: 34px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, scale var(--dur-fast) var(--ease-out);
+}
+.md-tool:active { scale: 0.94; background: var(--bg-elev); color: var(--text); }
+.md-tool svg { width: 15px; height: 15px; }
+.md-tool-sep { width: 1px; height: 20px; margin: 0 2px; background: var(--border); }
+
+.markdown-view {
+  display: grid;
+  gap: 9px;
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.markdown-view p { margin: 0; white-space: pre-wrap; }
+.markdown-view h2,
+.markdown-view h3,
+.markdown-view h4 {
+  margin: 4px 0 0;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.markdown-view h2 { font-size: 19px; }
+.markdown-view h3 { font-size: 16.5px; }
+.markdown-view h4 { font-size: 15px; }
+.markdown-view ul,
+.markdown-view ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 21px;
+}
+.markdown-view li { min-width: 0; }
+.markdown-view li::marker { color: var(--accent-strong); }
+.markdown-view blockquote {
+  margin: 0;
+  padding: 7px 11px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 9px 9px 0;
+  background: var(--accent-soft);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+.markdown-view code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-soft);
+  color: color-mix(in srgb, var(--accent-strong) 72%, var(--text));
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  font-size: 0.9em;
+}
+.markdown-view pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-sunken);
+  overflow-x: auto;
+}
+.markdown-view pre code { padding: 0; background: transparent; color: var(--text); }
+.markdown-view hr { width: 100%; margin: 5px 0; border: 0; border-top: 1px solid var(--border); }
+.markdown-view a { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 2px; }
+.markdown-view .md-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  list-style: none;
+  margin-left: -21px;
+}
+.markdown-view .md-task-item input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+  pointer-events: none;
+}
+.markdown-view .md-task-item span { min-width: 0; }
+
+/* ------------------------------------------------------------------
+   Tag manager
+   ------------------------------------------------------------------ */
+.tag-manage-list { display: flex; flex-direction: column; }
+.tag-manage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 14px;
+}
+.tag-manage-row + .tag-manage-row { border-top: 1px solid var(--border); }
+.tag-manage-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.tag-static { cursor: default; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-count { flex: none; color: var(--text-muted); font-size: 11.5px; white-space: nowrap; }
+.tag-manage-actions { display: flex; gap: 2px; flex: none; }
+.tag-manage-actions .icon-btn { width: 34px; height: 34px; }
+.tag-manage-edit { flex-wrap: wrap; }
+.tag-edit-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+}
+.tag-edit-input:focus {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.tag-edit-actions { display: flex; gap: 6px; flex: none; }
+.tag-error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 12px; }

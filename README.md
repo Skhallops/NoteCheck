@@ -7,19 +7,21 @@ Everything stays on the device: no account, no ads, no tracking, no cloud sync.
 ## Features
 
 - **Notes and checklists** with colors, tags, pinning and duplication
+- **Markdown writing** - a compact formatting toolbar, plus rendered headings, lists, quotes, code, links and task lists in the read-only overview
 - **Quick create** - a creation sheet with note/checklist choices and five ready-made templates (grocery, packing, meeting, daily reset, weekly review)
 - **Archive** - move finished items off the working list without deleting them; browse and restore them from the Archive filter
 - **Multi-select** - tap Select or long-press a card to pin, complete, archive or delete several items at once, with undo
+- **Tag management** - see every tag and its item count in Settings, then rename it everywhere or remove it without deleting notes
 - **Day-based scheduling** - start date, repeats (daily, weekdays, weekly, monthly, custom weekdays) and an optional end date
 - **Calendar planner** - open any day to see its agenda, then add or review items
 - **Read-only overview** before editing, with one-tap edit
 - **Fast retrieval** - highlighted search, tap-a-tag filtering, filter chips, and sort (last edited, created, title, due date)
 - **Share a single note** - system share sheet, or copy as Markdown
 - **Overview stats** - overdue, due today and done tasks, each acting as a filter
-- **Completion** - mark items complete so they leave overdue/today; repeating checklists start fresh each day
+- **Completion** - mark items complete so they leave overdue/today; move checked items to the end of a checklist; repeating checklists start fresh each day
 - **Undo** on destructive actions, plus a 30-day trash
 - **Customizable** - light/dark theme, five accent colors, list or grid layout
-- **Backup** - JSON export/import with merge or replace
+- **Portable data** - JSON backup/import plus a one-file Markdown export of the whole library
 - **Accessible** - keyboard paths, focus trapping, reduced-motion support, WCAG AA contrast
 
 ## Tech stack
@@ -35,7 +37,7 @@ Everything stays on the device: no account, no ads, no tracking, no cloud sync.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests (scheduler, storage, trash, archive, selection, templates, share, haptics)
+npm test           # unit tests (scheduler, storage, trash, archive, selection, templates, markdown, tags, checklist, share, haptics)
 npm run typecheck
 npm run build
 ```

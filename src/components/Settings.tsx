@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { AccentColor, Note, ThemeMode, ViewMode } from "../types";
+import type { TagSummary } from "../utils/tags";
+import { normalizeTag } from "../utils/tags";
 import Icon from "./Icon";
 import pkg from "../../package.json";
 
@@ -10,9 +13,13 @@ interface Props {
   onAccent: (a: AccentColor) => void;
   onViewMode: (v: ViewMode) => void;
   onExport: () => void;
+  onExportMarkdown: () => void;
   onImport: (file: File) => void;
   onClearAll: () => void;
   noteCount: number;
+  tags: TagSummary[];
+  onRenameTag: (from: string, to: string) => void;
+  onDeleteTag: (tag: string) => void;
   trash: Note[];
   onRestoreNote: (id: string) => void;
   onEmptyTrash: () => void;
@@ -39,13 +46,50 @@ export default function Settings({
   onAccent,
   onViewMode,
   onExport,
+  onExportMarkdown,
   onImport,
   onClearAll,
   noteCount,
+  tags,
+  onRenameTag,
+  onDeleteTag,
   trash,
   onRestoreNote,
   onEmptyTrash,
 }: Props) {
+  const [editingTag, setEditingTag] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState("");
+  const [tagError, setTagError] = useState("");
+
+  const beginTagRename = (tag: string) => {
+    setEditingTag(tag);
+    setTagDraft(tag);
+    setTagError("");
+  };
+
+  const cancelTagRename = () => {
+    setEditingTag(null);
+    setTagDraft("");
+    setTagError("");
+  };
+
+  const submitTagRename = () => {
+    if (!editingTag) return;
+    const next = normalizeTag(tagDraft);
+    if (!next) {
+      setTagError("Enter a tag name.");
+      return;
+    }
+    if (next === editingTag) {
+      cancelTagRename();
+      return;
+    }
+    onRenameTag(editingTag, next);
+    setEditingTag(null);
+    setTagDraft("");
+    setTagError("");
+  };
+
   return (
     <div className="settings-grid settings-compact" style={{ paddingBottom: 92 }}>
       <section className="setting-card">
@@ -132,6 +176,61 @@ export default function Settings({
         </div>
       </section>
 
+      {tags.length > 0 && (
+        <section className="setting-card">
+          <div className="setting-card-head">
+            <div>
+              <p className="eyebrow">Organize</p>
+              <h3>Tags</h3>
+              <p>Rename or remove a tag across every item.</p>
+            </div>
+            <span className="setting-count">{tags.length}</span>
+          </div>
+          <div className="tag-manage-list">
+            {tags.map(({ tag, count }) => (
+              editingTag === tag ? (
+                <form
+                  key={tag}
+                  className="tag-manage-row tag-manage-edit"
+                  onSubmit={(e) => { e.preventDefault(); submitTagRename(); }}
+                >
+                  <input
+                    className="tag-edit-input"
+                    type="text"
+                    value={tagDraft}
+                    onChange={(e) => { setTagDraft(e.target.value); setTagError(""); }}
+                    onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancelTagRename(); } }}
+                    aria-label={`Rename tag ${tag}`}
+                    aria-invalid={tagError ? true : undefined}
+                    autoFocus
+                  />
+                  <div className="tag-edit-actions">
+                    <button className="ghost-btn compact-btn" type="button" onClick={cancelTagRename}>Cancel</button>
+                    <button className="primary-btn compact-btn" type="submit">Save</button>
+                  </div>
+                  {tagError && <p className="tag-error" role="alert">{tagError}</p>}
+                </form>
+              ) : (
+                <div key={tag} className="tag-manage-row">
+                  <div className="tag-manage-main">
+                    <span className="tag tag-static">#{tag}</span>
+                    <span className="tag-count">{count} item{count === 1 ? "" : "s"}</span>
+                  </div>
+                  <div className="tag-manage-actions">
+                    <button className="icon-btn" type="button" aria-label={`Rename tag ${tag}`} title="Rename tag" onClick={() => beginTagRename(tag)}>
+                      <Icon name="edit" size={16} />
+                    </button>
+                    <button className="icon-btn danger-text" type="button" aria-label={`Remove tag ${tag} from all items`} title="Remove tag" onClick={() => onDeleteTag(tag)}>
+                      <Icon name="trash" size={16} />
+                    </button>
+                  </div>
+                </div>
+              )
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="setting-card">
         <div className="setting-card-head">
           <div>
@@ -151,6 +250,19 @@ export default function Settings({
               <button className="ghost-btn setting-action-btn" onClick={onExport}>
                 <Icon name="download" size={15} />
                 <span>Export</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Export Markdown</span>
+              <span className="setting-desc">One portable .md file for reading or moving elsewhere.</span>
+            </div>
+            <div className="setting-row-control">
+              <button className="ghost-btn setting-action-btn" onClick={onExportMarkdown}>
+                <Icon name="download" size={15} />
+                <span>Markdown</span>
               </button>
             </div>
           </div>
