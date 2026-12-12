@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AccentColor, Note, ThemeMode, ViewMode } from "../types";
+import { AccentColor, Note, TextSize, ThemeMode, ViewMode } from "../types";
 import type { TagSummary } from "../utils/tags";
 import { normalizeTag } from "../utils/tags";
 import Icon from "./Icon";
@@ -10,10 +10,12 @@ interface Props {
   accent: AccentColor;
   viewMode: ViewMode;
   haptics: boolean;
+  textSize: TextSize;
   onTheme: (t: ThemeMode) => void;
   onAccent: (a: AccentColor) => void;
   onViewMode: (v: ViewMode) => void;
   onHaptics: (v: boolean) => void;
+  onTextSize: (v: TextSize) => void;
   onExport: () => void;
   onExportMarkdown: () => void;
   onImport: (file: File) => void;
@@ -45,10 +47,12 @@ export default function Settings({
   accent,
   viewMode,
   haptics,
+  textSize,
   onTheme,
   onAccent,
   onViewMode,
   onHaptics,
+  onTextSize,
   onExport,
   onExportMarkdown,
   onImport,
@@ -160,6 +164,26 @@ export default function Settings({
                 </button>
                 <button className={!haptics ? "active" : ""} aria-pressed={!haptics} onClick={() => onHaptics(false)}>
                   Off
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Text size</span>
+              <span className="setting-desc">Adjusts note text, UI labels, and checklist items.</span>
+            </div>
+            <div className="setting-row-control">
+              <div className="segmented compact" role="group" aria-label="Text size">
+                <button className={textSize === "normal" ? "active" : ""} aria-pressed={textSize === "normal"} onClick={() => onTextSize("normal")}>
+                  Normal
+                </button>
+                <button className={textSize === "large" ? "active" : ""} aria-pressed={textSize === "large"} onClick={() => onTextSize("large")}>
+                  Large
+                </button>
+                <button className={textSize === "xlarge" ? "active" : ""} aria-pressed={textSize === "xlarge"} onClick={() => onTextSize("xlarge")}>
+                  Extra large
                 </button>
               </div>
             </div>

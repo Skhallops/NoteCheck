@@ -30,7 +30,7 @@ import { useBackToClose } from "./hooks/useBackToClose";
 
 import { useSheetDrag } from "./hooks/useSheetDrag";
 
-import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, ThemeMode, ViewMode } from "./types";
+import { AccentColor, Note, NoteColor, NoteType, Schedule, TabId, TextSize, ThemeMode, ViewMode } from "./types";
 
 import { uid } from "./utils/id";
 
@@ -507,6 +507,12 @@ export default function App() {
   useEffect(() => {
     setHapticsEnabled(haptics);
   }, [haptics]);
+
+  const [textSize, setTextSize] = useLocalStorageState<TextSize>("textSize", "normal");
+
+  useEffect(() => {
+    document.documentElement.dataset.textSize = textSize;
+  }, [textSize]);
 
   const [sortMode, setSortMode] = useLocalStorageState<SortMode>("sort", "updated");
 
@@ -1787,6 +1793,8 @@ export default function App() {
 
           haptics={haptics}
 
+          textSize={textSize}
+
           onTheme={setTheme}
 
           onAccent={setAccent}
@@ -1794,6 +1802,8 @@ export default function App() {
           onViewMode={setViewMode}
 
           onHaptics={setHaptics}
+
+          onTextSize={setTextSize}
 
           onExport={exportData}
 

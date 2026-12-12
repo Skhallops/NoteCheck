@@ -42,3 +42,5 @@ export type ThemeMode = "light" | "dark";
 export type AccentColor = "blue" | "teal" | "amber" | "coral" | "violet";
 export type ViewMode = "list" | "grid";
 export type TabId = "home" | "calendar" | "settings";
+
+export type TextSize = "normal" | "large" | "xlarge";
