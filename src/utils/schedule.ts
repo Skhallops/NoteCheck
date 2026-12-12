@@ -12,6 +12,25 @@ export function parseDateKey(key: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
+/** Shift a YYYY-MM-DD key by whole days, staying in local time. */
+export function shiftDateKey(key: string, days: number): string {
+  if (!isValidDateKey(key) || !Number.isFinite(days)) return key;
+  const d = parseDateKey(key);
+  d.setDate(d.getDate() + Math.trunc(days));
+  return toDateKey(d);
+}
+
+/** Move a schedule's start date, keeping an end date that is still in range. */
+export function shiftScheduleDate(schedule: Schedule, dateKey: string): Schedule {
+  if (!isValidDateKey(dateKey)) return schedule;
+  const { endDate, ...rest } = schedule;
+  return {
+    ...rest,
+    date: dateKey,
+    ...(isValidDateKey(endDate) && endDate >= dateKey ? { endDate } : {}),
+  };
+}
+
 export function startOfMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }

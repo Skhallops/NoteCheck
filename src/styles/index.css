@@ -1205,7 +1205,7 @@ mark {
 
 .setting-card-head { margin-bottom: 12px; }
 
-.setting-card h3 {
+.setting-card h2 {
   margin: 0;
   font-size: 16px;
   letter-spacing: -0.01em;
@@ -2224,7 +2224,7 @@ img, svg, video { max-width: 100%; }
 .settings-grid.settings-compact { gap: 10px; }
 .settings-compact .setting-card { padding: 0; overflow:hidden; border-radius: 16px; box-shadow: none; }
 .settings-compact .setting-card-head { padding: 13px 14px 12px; margin: 0; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; gap: 10px; align-items:flex-start; }
-.settings-compact .setting-card-head h3 { font-size: 15px; margin:0; }
+.settings-compact .setting-card-head h2 { font-size: 15px; margin:0; }
 .settings-compact .setting-card-head p { margin:4px 0 0; font-size: 12px; }
 .setting-rows { display:flex; flex-direction:column; }
 .setting-row { display:flex; align-items:center; justify-content:space-between; gap: 12px; padding: 12px 14px; min-width:0; }
@@ -2870,3 +2870,87 @@ img, svg, video { max-width: 100%; }
 }
 .tag-edit-actions { display: flex; gap: 6px; flex: none; }
 .tag-error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 12px; }
+
+/* ------------------------------------------------------------------
+   v0.8.0 quick capture, reschedule
+   ------------------------------------------------------------------ */
+.quick-add { margin: 0 0 14px; }
+
+.quick-add-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--bg-elev), var(--bg-soft));
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-med) var(--ease-out);
+}
+
+.quick-add-row:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.quick-add-row > svg { color: var(--text-muted); flex: none; }
+
+.quick-add-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  padding: 12px 0;
+}
+
+.quick-add-row input::placeholder { color: var(--text-muted); opacity: 0.86; }
+
+.quick-add-submit {
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  transition: opacity var(--dur-fast) ease, scale var(--dur-fast) var(--ease-out);
+}
+
+.quick-add-submit:disabled { opacity: 0.45; }
+.quick-add-submit:not(:disabled):active { scale: 0.95; }
+
+.quick-add-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 7px 2px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.quick-add-hint > svg { color: var(--accent); flex: none; }
+
+.quick-add-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reschedule-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.editor-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }

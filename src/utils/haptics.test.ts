@@ -1,5 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
-import { vibrate } from "./haptics";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setHapticsEnabled, vibrate } from "./haptics";
+
+afterEach(() => {
+  setHapticsEnabled(true);
+  vi.unstubAllGlobals();
+});
 
 describe("vibrate", () => {
   it("calls navigator.vibrate when available", () => {
@@ -24,5 +29,16 @@ describe("vibrate", () => {
     });
     expect(() => vibrate([5, 5])).not.toThrow();
     vi.unstubAllGlobals();
+  });
+
+  it("honors the haptics preference", () => {
+    const fn = vi.fn();
+    vi.stubGlobal("navigator", { vibrate: fn });
+    setHapticsEnabled(false);
+    vibrate(12);
+    expect(fn).not.toHaveBeenCalled();
+    setHapticsEnabled(true);
+    vibrate(12);
+    expect(fn).toHaveBeenCalledWith(12);
   });
 });

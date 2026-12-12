@@ -14,6 +14,8 @@ import Icon, { type IconName } from "./components/Icon";
 
 import MarkdownView from "./components/MarkdownView";
 
+import QuickAdd from "./components/QuickAdd";
+
 import Settings from "./components/Settings";
 
 import { seedNotes } from "./data/seed";
@@ -44,9 +46,11 @@ import { collectTags, normalizeTag, removeTagFromNotes, renameTagInNotes } from 
 
 import { markdownToPlainText } from "./utils/markdown";
 
-import { vibrate } from "./utils/haptics";
+import { vibrate, setHapticsEnabled } from "./utils/haptics";
 
-import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
+import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, shiftDateKey, shiftScheduleDate, toDateKey } from "./utils/schedule";
+
+import { quickAddScheduleLabel } from "./utils/quickAdd";
 
 type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned" | "done" | "archived";
 
@@ -305,6 +309,7 @@ function NoteDetail({
   onShare,
   onTagFilter,
   onArchive,
+  onReschedule,
 }: {
   note: Note;
   onClose: () => void;
@@ -313,6 +318,7 @@ function NoteDetail({
   onShare: (note: Note) => void;
   onTagFilter: (tag: string) => void;
   onArchive: () => void;
+  onReschedule: (target: "today" | "tomorrow" | "week") => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -418,6 +424,21 @@ function NoteDetail({
             </div>
           )}
 
+          {note.schedule?.date && !note.completedAt && !note.archivedAt && (
+            <div className="detail-block">
+              <div className="detail-block-head">
+                <span className="detail-label">Reschedule</span>
+                <span className="detail-meta">{formatSchedule(note.schedule)}</span>
+              </div>
+              <div className="reschedule-row" role="group" aria-label="Reschedule item">
+                <button type="button" className="ghost-btn compact-btn" onClick={() => onReschedule("today")}>Today</button>
+                <button type="button" className="ghost-btn compact-btn" onClick={() => onReschedule("tomorrow")}>Tomorrow</button>
+                <button type="button" className="ghost-btn compact-btn" onClick={() => onReschedule("week")}>Next week</button>
+              </div>
+              <p className="field-hint">Moves the start date; repeats continue from there.</p>
+            </div>
+          )}
+
           <div className="detail-block">
             <div className="detail-block-head"><span className="detail-label">Details</span></div>
             <div className="detail-meta-list">
@@ -480,6 +501,12 @@ export default function App() {
   const [accent, setAccent] = useLocalStorageState<AccentColor>("accent", "blue");
 
   const [viewMode, setViewMode] = useLocalStorageState<ViewMode>("view", "grid");
+
+  const [haptics, setHaptics] = useLocalStorageState<boolean>("haptics", true);
+
+  useEffect(() => {
+    setHapticsEnabled(haptics);
+  }, [haptics]);
 
   const [sortMode, setSortMode] = useLocalStorageState<SortMode>("sort", "updated");
 
@@ -831,6 +858,30 @@ export default function App() {
     setCreateOpen(false);
     setEditing(createNoteFromTemplate(template));
     setIsNew(true);
+  };
+
+  const quickAddNote = (title: string, schedule: Schedule | null) => {
+    const note = { ...createNote("note", schedule), title };
+    setNotes((prev) => [note, ...prev]);
+    setQuery("");
+    setFilter("all");
+    vibrate(12);
+    showNotice(schedule ? `Added · ${quickAddScheduleLabel(schedule)}` : "Quick note added", {
+      undo: () => setNotes((prev) => prev.filter((n) => n.id !== note.id)),
+    });
+  };
+
+  const rescheduleNote = (id: string, target: "today" | "tomorrow" | "week") => {
+    const note = notes.find((n) => n.id === id);
+    if (!note?.schedule) return;
+    const days = target === "today" ? 0 : target === "tomorrow" ? 1 : 7;
+    const label = target === "today" ? "today" : target === "tomorrow" ? "tomorrow" : "next week";
+    const previous = { ...note.schedule };
+    const nextDate = shiftDateKey(today, days);
+    setNotes((prev) => prev.map((n) => (n.id === id && n.schedule ? { ...n, schedule: shiftScheduleDate(n.schedule, nextDate) } : n)));
+    showNotice(`Moved to ${label}`, {
+      undo: () => setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, schedule: previous } : n))),
+    });
   };
 
   const openNewForDate = (dateKey: string, type: NoteType = "note") => {
@@ -1575,6 +1626,8 @@ export default function App() {
 
           </div>
 
+          <QuickAdd onCreate={quickAddNote} />
+
           <div className="toolbar">
 
             <div className="search-input" role="search">
@@ -1732,11 +1785,15 @@ export default function App() {
 
           viewMode={viewMode}
 
+          haptics={haptics}
+
           onTheme={setTheme}
 
           onAccent={setAccent}
 
           onViewMode={setViewMode}
+
+          onHaptics={setHaptics}
 
           onExport={exportData}
 
@@ -2207,6 +2264,8 @@ export default function App() {
           onTagFilter={(tag) => { setQuery(tag); setViewing(null); }}
 
           onArchive={() => { const id = viewing.id; setViewing(null); toggleArchive(id); }}
+
+          onReschedule={(target) => rescheduleNote(viewing.id, target)}
 
         />
 

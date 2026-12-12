@@ -111,4 +111,36 @@ describe("applyMarkdownAction", () => {
     const edit = applyMarkdownAction("before\none\ntwo\nafter", 7, 9, "quote");
     expect(edit.value).toBe("before\n> one\ntwo\nafter");
   });
+
+  it("inserts a Markdown link and selects the URL placeholder", () => {
+    const edit = applyMarkdownAction("Read docs", 5, 9, "link");
+    expect(edit.value).toBe("Read [docs](https://)");
+    expect(edit.selectionStart).toBe(12);
+    expect(edit.selectionEnd).toBe(20);
+    expect(edit.value.slice(edit.selectionStart, edit.selectionEnd)).toBe("https://");
+
+    const empty = applyMarkdownAction("", 0, 0, "link");
+    expect(empty.value).toBe("[text](https://)");
+    expect(empty.value.slice(empty.selectionStart, empty.selectionEnd)).toBe("text");
+  });
+
+  it("adds a divider on its own line without deleting a selection", () => {
+    const edit = applyMarkdownAction("above\nbelow", 6, 11, "divider");
+    expect(edit.value).toBe("above\n\n---\n\nbelow");
+    expect(edit.value).toContain("below");
+    expect(applyMarkdownAction("", 0, 0, "divider").value).toBe("---\n");
+  });
+
+  it("wraps a selection in a fenced code block", () => {
+    const edit = applyMarkdownAction("const a = 1;", 0, 12, "codeblock");
+    expect(edit.value).toBe("```\nconst a = 1;\n```\n");
+    expect(edit.value.slice(edit.selectionStart, edit.selectionEnd)).toBe("const a = 1;");
+  });
+
+  it("inserts an empty code block with the cursor inside", () => {
+    const edit = applyMarkdownAction("Intro", 5, 5, "codeblock");
+    expect(edit.value).toBe("Intro\n```\n\n```\n");
+    expect(edit.selectionStart).toBe(10);
+    expect(edit.selectionStart).toBe(edit.selectionEnd);
+  });
 });

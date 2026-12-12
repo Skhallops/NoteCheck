@@ -29,7 +29,10 @@ export type IconName =
   | "italic"
   | "heading"
   | "quote"
-  | "code";
+  | "code"
+  | "link"
+  | "divider"
+  | "code-block";
 
 interface Props extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: IconName;
@@ -247,6 +250,27 @@ export default function Icon({ name, size = 20, ...props }: Props) {
       return (
         <svg {...svg}>
           <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />
+        </svg>
+      );
+    case "link":
+      return (
+        <svg {...svg}>
+          <path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.6 6.2" />
+          <path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.2-1.2" />
+        </svg>
+      );
+    case "divider":
+      return (
+        <svg {...svg}>
+          <path d="M4 12h16" />
+          <path d="M8 7h8M8 17h8" strokeDasharray="2 3" />
+        </svg>
+      );
+    case "code-block":
+      return (
+        <svg {...svg}>
+          <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+          <path d="m9.5 10-2 2 2 2M14.5 10l2 2-2 2" />
         </svg>
       );
     default:

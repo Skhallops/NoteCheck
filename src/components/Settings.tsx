@@ -9,9 +9,11 @@ interface Props {
   theme: ThemeMode;
   accent: AccentColor;
   viewMode: ViewMode;
+  haptics: boolean;
   onTheme: (t: ThemeMode) => void;
   onAccent: (a: AccentColor) => void;
   onViewMode: (v: ViewMode) => void;
+  onHaptics: (v: boolean) => void;
   onExport: () => void;
   onExportMarkdown: () => void;
   onImport: (file: File) => void;
@@ -42,9 +44,11 @@ export default function Settings({
   theme,
   accent,
   viewMode,
+  haptics,
   onTheme,
   onAccent,
   onViewMode,
+  onHaptics,
   onExport,
   onExportMarkdown,
   onImport,
@@ -96,7 +100,7 @@ export default function Settings({
         <div className="setting-card-head">
           <div>
             <p className="eyebrow">Appearance</p>
-            <h3>Theme & color</h3>
+            <h2>Theme & color</h2>
             <p>Minimal look, saved on this device.</p>
           </div>
         </div>
@@ -143,6 +147,23 @@ export default function Settings({
               </div>
             </div>
           </div>
+
+          <div className="setting-row">
+            <div className="setting-row-main">
+              <span className="setting-label">Haptic feedback</span>
+              <span className="setting-desc">A light tap when checking items and saving.</span>
+            </div>
+            <div className="setting-row-control">
+              <div className="segmented compact" role="group" aria-label="Haptic feedback">
+                <button className={haptics ? "active" : ""} aria-pressed={haptics} onClick={() => onHaptics(true)}>
+                  On
+                </button>
+                <button className={!haptics ? "active" : ""} aria-pressed={!haptics} onClick={() => onHaptics(false)}>
+                  Off
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -150,7 +171,7 @@ export default function Settings({
         <div className="setting-card-head">
           <div>
             <p className="eyebrow">Layout</p>
-            <h3>Display</h3>
+            <h2>Display</h2>
             <p>Choose how notes are shown on Home.</p>
           </div>
         </div>
@@ -181,7 +202,7 @@ export default function Settings({
           <div className="setting-card-head">
             <div>
               <p className="eyebrow">Organize</p>
-              <h3>Tags</h3>
+              <h2>Tags</h2>
               <p>Rename or remove a tag across every item.</p>
             </div>
             <span className="setting-count">{tags.length}</span>
@@ -235,7 +256,7 @@ export default function Settings({
         <div className="setting-card-head">
           <div>
             <p className="eyebrow">Data</p>
-            <h3>Backup & local storage</h3>
+            <h2>Backup & local storage</h2>
             <p>Your notes stay on this device.</p>
           </div>
           <span className="setting-count">{noteCount} item{noteCount === 1 ? "" : "s"}</span>
@@ -309,7 +330,7 @@ export default function Settings({
           <div className="setting-card-head">
             <div>
               <p className="eyebrow">Data</p>
-              <h3>Trash</h3>
+              <h2>Trash</h2>
               <p>Deleted items are kept for 30 days.</p>
             </div>
             <span className="setting-count">{trash.length}</span>
@@ -343,7 +364,7 @@ export default function Settings({
         <div className="setting-card-head" style={{ marginBottom: 0 }}>
           <div>
             <p className="eyebrow">About</p>
-            <h3>NoteCheck</h3>
+            <h2>NoteCheck</h2>
             <p>Notes &amp; checklists that stay on your device.</p>
           </div>
           <span className="setting-count">v{pkg.version}</span>

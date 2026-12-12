@@ -9,10 +9,12 @@ import {
   occursOnDate,
   parseDateKey,
   scheduleStatus,
+  shiftDateKey,
+  shiftScheduleDate,
   startOfMonth,
   toDateKey,
 } from "./schedule";
-import type { Note } from "../types";
+import type { Note, Schedule } from "../types";
 
 const note = (patch: Partial<Note>): Note => ({
   id: "n",
@@ -168,5 +170,38 @@ describe("scheduleStatus", () => {
   });
   it("an ended schedule is none", () => {
     expect(scheduleStatus({ date: "2026-01-01", repeat: "daily", endDate: "2026-02-01" }, today)).toBe("none");
+  });
+});
+
+describe("shiftDateKey / shiftScheduleDate", () => {
+  it("shifts across month and year boundaries", () => {
+    expect(shiftDateKey("2026-12-31", 1)).toBe("2027-01-01");
+    expect(shiftDateKey("2026-03-01", -1)).toBe("2026-02-28");
+    expect(shiftDateKey("2024-02-28", 1)).toBe("2024-02-29");
+    expect(shiftDateKey("bad", 2)).toBe("bad");
+  });
+
+  it("moves the start date and keeps a still-valid end date", () => {
+    const schedule: Schedule = { date: "2026-12-10", repeat: "daily", endDate: "2026-12-20" };
+    expect(shiftScheduleDate(schedule, "2026-12-15")).toEqual({
+      date: "2026-12-15",
+      repeat: "daily",
+      endDate: "2026-12-20",
+    });
+  });
+
+  it("drops an end date that would fall before the new start", () => {
+    const schedule: Schedule = { date: "2026-12-10", repeat: "none", endDate: "2026-12-12" };
+    expect(shiftScheduleDate(schedule, "2026-12-15")).toEqual({ date: "2026-12-15", repeat: "none" });
+  });
+
+  it("preserves custom repeat days and ignores invalid targets", () => {
+    const schedule: Schedule = { date: "2026-12-10", repeat: "custom", daysOfWeek: [1, 4] };
+    expect(shiftScheduleDate(schedule, "2026-12-14")).toEqual({
+      date: "2026-12-14",
+      repeat: "custom",
+      daysOfWeek: [1, 4],
+    });
+    expect(shiftScheduleDate(schedule, "not-a-date")).toBe(schedule);
   });
 });

@@ -1,10 +1,11 @@
-﻿import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { ChecklistItem, Note, NoteColor, NoteType, RepeatRule } from "../types";
 import { uid } from "../utils/id";
 import { vibrate } from "../utils/haptics";
 import { applyMarkdownAction, type MarkdownAction } from "../utils/markdown";
-import { sortDoneLast } from "../utils/checklist";
+import { sortDoneLast, splitItemLines } from "../utils/checklist";
+import { textStats } from "../utils/textStats";
 import { normalizeDays, toDateKey } from "../utils/schedule";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useBackToClose } from "../hooks/useBackToClose";
@@ -61,6 +62,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   noteRef.current = note;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingSelection = useRef<{ start: number; end: number } | null>(null);
   const saveRef = useRef<() => void>(() => {});
 
   useDialogFocus(modalRef);
@@ -86,18 +88,26 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
 
   useEffect(() => { setTagsDraft(note.tags.join(", ")); }, [note.id, isNew]);
 
+  // Restore the caret after React commits the formatted text. Doing this in a
+  // layout effect avoids the caret jumping to the end when a commit lands
+  // after a requestAnimationFrame callback.
+  useLayoutEffect(() => {
+    const pending = pendingSelection.current;
+    if (!pending) return;
+    pendingSelection.current = null;
+    const el = contentRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(pending.start, pending.end);
+  }, [note.content]);
+
   const set = (patch: Partial<Note>) => onChange({ ...noteRef.current, ...patch });
   const formatContent = (action: MarkdownAction) => {
     const el = contentRef.current;
     const current = noteRef.current.content;
     const edit = applyMarkdownAction(current, el?.selectionStart ?? current.length, el?.selectionEnd ?? current.length, action);
+    pendingSelection.current = { start: edit.selectionStart, end: edit.selectionEnd };
     set({ content: edit.value });
-    window.requestAnimationFrame(() => {
-      const nextEl = contentRef.current;
-      if (!nextEl) return;
-      nextEl.focus();
-      nextEl.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-    });
   };
   const setType = (type: NoteType) => {
     if (type === note.type) return;
@@ -117,6 +127,11 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
     const text = newItem.trim();
     if (!text) return;
     set({ items: [...noteRef.current.items, { id: uid("item"), text, done: false }] });
+    setNewItem("");
+  };
+  const addItems = (texts: string[]) => {
+    if (texts.length === 0) return;
+    set({ items: [...noteRef.current.items, ...texts.map((text) => ({ id: uid("item"), text, done: false }))] });
     setNewItem("");
   };
 
@@ -202,6 +217,7 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
   const toggleAll = () => set({ items: noteRef.current.items.map((i) => ({ ...i, done: !allDone })) });
   const clearCompleted = () => set({ items: noteRef.current.items.filter((i) => !i.done) });
   const moveDoneToEnd = () => set({ items: sortDoneLast(noteRef.current.items) });
+  const stats = textStats(note.content);
 
   const handleSave = () => {
     const pendingTags = Array.from(new Set(tagsDraft.split(",").map((t) => t.trim()).filter(Boolean)));
@@ -444,9 +460,22 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                 <button type="button" className="md-tool" aria-label="Inline code" title="Inline code" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("code")}>
                   <Icon name="code" size={15} />
                 </button>
+                <span className="md-tool-sep" aria-hidden="true" />
+                <button type="button" className="md-tool" aria-label="Link" title="Link" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("link")}>
+                  <Icon name="link" size={15} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Divider" title="Divider" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("divider")}>
+                  <Icon name="divider" size={15} />
+                </button>
+                <button type="button" className="md-tool" aria-label="Code block" title="Code block" onPointerDown={(e) => e.preventDefault()} onClick={() => formatContent("codeblock")}>
+                  <Icon name="code-block" size={15} />
+                </button>
               </div>
               <textarea ref={contentRef} id="content" value={note.content} onChange={(e) => set({ content: e.target.value })} placeholder="Write something... Markdown is supported." />
-              <p className="field-hint">Markdown: **bold**, *italic*, `code`, - lists, &gt; quotes.</p>
+              <p className="field-hint">
+                Markdown: **bold**, *italic*, `code`, - lists, &gt; quotes, links.
+                <span className="editor-count"> · {stats.words} word{stats.words === 1 ? "" : "s"} · {stats.characters} character{stats.characters === 1 ? "" : "s"}</span>
+              </p>
             </div>
           ) : (
             <div className="field">
@@ -498,11 +527,24 @@ export default function Editor({ note, isNew, onChange, onSave, onCancel, onDele
                   </div>
                 ))}
                 <div className="add-item-row">
-                  <input type="text" value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder="Add an item..." aria-label="New checklist item" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addItem(); } }} />
+                  <input
+                    type="text"
+                    value={newItem}
+                    onChange={(e) => setNewItem(e.target.value)}
+                    placeholder="Add an item..."
+                    aria-label="New checklist item"
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addItem(); } }}
+                    onPaste={(e) => {
+                      const text = e.clipboardData.getData("text/plain");
+                      if (!/\r?\n/.test(text)) return;
+                      e.preventDefault();
+                      addItems(splitItemLines(`${newItem}\n${text}`));
+                    }}
+                  />
                   <button className="ghost-btn" type="button" onClick={addItem} disabled={!newItem.trim()}><Icon name="plus" size={16} /><span>Add</span></button>
                 </div>
               </div>
-              <p className="field-hint">Tip: drag the handle to reorder, or tap it and then tap where the item should go.</p>
+              <p className="field-hint">Tip: paste several lines to add them at once. Drag the handle to reorder, or tap it then tap a target.</p>
             </div>
           )}
 

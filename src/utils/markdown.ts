@@ -19,16 +19,9 @@ export type MarkdownBlock =
   | { type: "code"; text: string }
   | { type: "divider" };
 
-export type MarkdownAction =
-  | "bold"
-  | "italic"
-  | "strike"
-  | "code"
-  | "heading"
-  | "bullet"
-  | "ordered"
-  | "task"
-  | "quote";
+export type MarkdownInlineAction = "bold" | "italic" | "strike" | "code";
+export type MarkdownBlockAction = "heading" | "bullet" | "ordered" | "task" | "quote";
+export type MarkdownAction = MarkdownInlineAction | MarkdownBlockAction | "link" | "divider" | "codeblock";
 
 export interface MarkdownEdit {
   value: string;
@@ -43,7 +36,7 @@ const INLINE_MARKERS: Partial<Record<MarkdownAction, string>> = {
   code: "`",
 };
 
-const BLOCK_PREFIXES: Record<Exclude<MarkdownAction, "bold" | "italic" | "strike" | "code">, string> = {
+const BLOCK_PREFIXES: Record<MarkdownBlockAction, string> = {
   heading: "## ",
   bullet: "- ",
   ordered: "1. ",
@@ -289,7 +282,7 @@ export function markdownToPlainText(markdown: string, maxLength?: number): strin
   return `${text.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
 }
 
-function hasBlockPrefix(line: string, action: Exclude<MarkdownAction, "bold" | "italic" | "strike" | "code">) {
+function hasBlockPrefix(line: string, action: MarkdownBlockAction) {
   if (action === "ordered") return /^\d{1,3}[.)]\s+/.test(line.trim());
   if (action === "task") return /^[-*+]\s+\[[ xX]\]\s+/.test(line.trim());
   if (action === "bullet") return /^[-*+]\s+/.test(line.trim());
@@ -298,7 +291,7 @@ function hasBlockPrefix(line: string, action: Exclude<MarkdownAction, "bold" | "
   return false;
 }
 
-function stripBlockPrefix(line: string, action: Exclude<MarkdownAction, "bold" | "italic" | "strike" | "code">) {
+function stripBlockPrefix(line: string, action: MarkdownBlockAction) {
   if (action === "ordered") return line.replace(/^\d{1,3}[.)]\s+/, "");
   if (action === "task") return line.replace(/^[-*+]\s+\[[ xX]\]\s+/, "");
   if (action === "bullet") return line.replace(/^[-*+]\s+/, "");
@@ -367,7 +360,55 @@ export function applyMarkdownAction(
     };
   }
 
-  const blockAction = action as Exclude<MarkdownAction, "bold" | "italic" | "strike" | "code">;
+  if (action === "link") {
+    if (selectionEnd > selectionStart) {
+      const label = value.slice(selectionStart, selectionEnd);
+      const insert = `[${label}](https://)`;
+      const urlStart = selectionStart + label.length + 3;
+      return {
+        value: value.slice(0, selectionStart) + insert + value.slice(selectionEnd),
+        selectionStart: urlStart,
+        selectionEnd: urlStart + 8,
+      };
+    }
+    const insert = "[text](https://)";
+    return {
+      value: value.slice(0, selectionStart) + insert + value.slice(selectionEnd),
+      selectionStart: selectionStart + 1,
+      selectionEnd: selectionStart + 5,
+    };
+  }
+
+  if (action === "divider") {
+    const before = value.slice(0, selectionStart);
+    const after = value.slice(selectionStart);
+    const pre = before.length === 0 ? "" : before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+    const post = after.length === 0 ? "\n" : after.startsWith("\n") ? "\n" : "\n\n";
+    const insert = `${pre}---${post}`;
+    const cursor = before.length + insert.length;
+    return {
+      value: before + insert + after,
+      selectionStart: cursor,
+      selectionEnd: cursor,
+    };
+  }
+
+  if (action === "codeblock") {
+    const before = value.slice(0, selectionStart);
+    const selected = value.slice(selectionStart, selectionEnd);
+    const after = value.slice(selectionEnd);
+    const pre = before.length === 0 || before.endsWith("\n") ? "" : "\n";
+    const post = after.length === 0 ? "\n" : after.startsWith("\n") ? "" : "\n";
+    const insert = `${pre}\`\`\`\n${selected}\n\`\`\`${post}`;
+    const contentStart = selectionStart + pre.length + 4;
+    return {
+      value: before + insert + after,
+      selectionStart: contentStart,
+      selectionEnd: contentStart + selected.length,
+    };
+  }
+
+  const blockAction = action as MarkdownBlockAction;
   const lineStart = value.lastIndexOf("\n", Math.max(0, selectionStart - 1)) + 1;
   const nextNewline = value.indexOf("\n", selectionEnd);
   const lineEnd = nextNewline === -1 ? value.length : nextNewline;
