@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 
@@ -8,11 +8,15 @@ import Editor from "./components/Editor";
 
 import ConfirmSheet, { type ConfirmAction } from "./components/ConfirmSheet";
 
+import CreateSheet from "./components/CreateSheet";
+
 import Icon, { type IconName } from "./components/Icon";
 
 import Settings from "./components/Settings";
 
 import { seedNotes } from "./data/seed";
+
+import { createNoteFromTemplate, type NoteTemplate } from "./data/templates";
 
 import { useLocalStorageState } from "./hooks/useLocalStorageState";
 
@@ -28,13 +32,17 @@ import { uid } from "./utils/id";
 
 import { purgeExpiredTrash } from "./utils/trash";
 
+import { isActiveNote, isArchived } from "./utils/archive";
+
+import { toggleAllIds, toggleId } from "./utils/selection";
+
 import { noteToMarkdown } from "./utils/share";
 
 import { vibrate } from "./utils/haptics";
 
 import { formatSchedule, isValidDateKey, normalizeDays, occursOnDate, scheduleStatus, toDateKey } from "./utils/schedule";
 
-type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned" | "done";
+type Filter = "all" | "today" | "overdue" | "notes" | "checklists" | "pinned" | "done" | "archived";
 
 type SortMode = "updated" | "created" | "title" | "due";
 
@@ -162,6 +170,8 @@ function migrateNote(n: any): Note {
 
     ...(typeof src.completedAt === "string" ? { completedAt: src.completedAt } : {}),
 
+    ...(typeof src.archivedAt === "string" && src.archivedAt ? { archivedAt: src.archivedAt } : {}),
+
     ...(typeof src.deletedAt === "string" && src.deletedAt ? { deletedAt: src.deletedAt } : {}),
 
   };
@@ -288,6 +298,7 @@ function NoteDetail({
   onToggleChecklistItem,
   onShare,
   onTagFilter,
+  onArchive,
 }: {
   note: Note;
   onClose: () => void;
@@ -295,6 +306,7 @@ function NoteDetail({
   onToggleChecklistItem: (noteId: string, itemId: string) => void;
   onShare: (note: Note) => void;
   onTagFilter: (tag: string) => void;
+  onArchive: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -341,6 +353,7 @@ function NoteDetail({
               <span className={`badge ${note.type === "checklist" ? "accent" : ""}`}>{note.type}</span>
               {statusLabel && <span className={`badge ${status === "overdue" ? "warn" : status === "today" ? "accent" : ""}`}>{statusLabel}</span>}
               {note.completedAt && <span className="badge done">Completed</span>}
+              {note.archivedAt && <span className="badge"><Icon name="archive" size={11} /> Archived</span>}
               {note.schedule?.date && <span className="meta-muted">{formatSchedule(note.schedule)}</span>}
             </div>
           </div>
@@ -411,6 +424,7 @@ function NoteDetail({
 
         <div className="modal-footer note-detail-footer">
           <button className="ghost-btn" onClick={() => onShare(note)}><Icon name="share" size={16} /><span>Share</span></button>
+          <button className="ghost-btn" onClick={onArchive}><Icon name="archive" size={16} /><span>{note.archivedAt ? "Unarchive" : "Archive"}</span></button>
           <button className="ghost-btn" onClick={onClose}>Close</button>
           <button className="primary-btn" onClick={onEdit}><Icon name="edit" size={16} /><span>Edit</span></button>
         </div>
@@ -427,6 +441,10 @@ export default function App() {
 
   // Trashed items stay recoverable but disappear from every list, stat and section.
   const notes = useMemo(() => allNotes.filter((n) => !n.deletedAt), [allNotes]);
+
+  // Archive is a separate shelf: it never mixes into normal lists, stats or the calendar.
+  const activeNotes = useMemo(() => notes.filter(isActiveNote), [notes]);
+  const archivedNotes = useMemo(() => notes.filter(isArchived), [notes]);
 
   const setNotes: typeof setStoredNotes = (value) => {
 
@@ -472,6 +490,11 @@ export default function App() {
 
   const [sortOpen, setSortOpen] = useState(false);
 
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
 
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -488,6 +511,12 @@ export default function App() {
   const chipRowRef = useRef<HTMLDivElement | null>(null);
 
   const chipDrag = useRef({ down: false, startX: 0, scrollLeft: 0, moved: false });
+
+  const cardPressTimer = useRef<number | null>(null);
+  const cardPressResetTimer = useRef<number | null>(null);
+  const cardPressStart = useRef({ x: 0, y: 0 });
+  const cardPressId = useRef<string | null>(null);
+  const cardPressTriggered = useRef(false);
 
   const [chipEdges, setChipEdges] = useState({ left: false, right: false });
 
@@ -543,6 +572,40 @@ export default function App() {
     ro.observe(el);
     el.addEventListener("scroll", check, { passive: true });
     return () => { ro.disconnect(); el.removeEventListener("scroll", check); };
+  }, [archivedNotes.length]);
+
+  useEffect(() => {
+    if (tab === "home") return;
+    setSelectionMode(false);
+    setSelectedIds([]);
+  }, [tab]);
+
+  // A new filter can hide selected cards; never keep an invisible selection.
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [filter]);
+
+  // Android back exits multi-select before it leaves the app.
+  useBackToClose(selectionMode, () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  });
+
+  useEffect(() => {
+    if (!selectionMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector(".modal-backdrop")) return;
+      setSelectionMode(false);
+      setSelectedIds([]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectionMode]);
+
+  useEffect(() => () => {
+    if (cardPressTimer.current) window.clearTimeout(cardPressTimer.current);
+    if (cardPressResetTimer.current) window.clearTimeout(cardPressResetTimer.current);
   }, []);
 
   const [today, setToday] = useState(() => toDateKey(new Date()));
@@ -593,6 +656,12 @@ export default function App() {
 
       .filter((n) => {
 
+        if (filter === "archived") {
+          if (!isArchived(n)) return false;
+        } else if (isArchived(n)) {
+          return false;
+        }
+
         if (filter === "notes" && n.type !== "note") return false;
 
         if (filter === "checklists" && n.type !== "checklist") return false;
@@ -639,11 +708,17 @@ export default function App() {
 
   }, [notes, filter, query, sortMode, today]);
 
+  const selectedNotes = useMemo(() => notes.filter((n) => selectedIds.includes(n.id)), [notes, selectedIds]);
+  const allVisibleSelected = visibleNotes.length > 0 && visibleNotes.every((n) => selectedIds.includes(n.id));
+  const allSelectedPinned = selectedNotes.length > 0 && selectedNotes.every((n) => n.pinned);
+  const allSelectedCompleted = selectedNotes.length > 0 && selectedNotes.every((n) => !!n.completedAt);
+  const allSelectedArchived = selectedNotes.length > 0 && selectedNotes.every((n) => isArchived(n));
+
   const stats = useMemo(() => {
 
-    const open = notes.filter(isOpenNote);
+    const open = activeNotes.filter(isOpenNote);
 
-    const checklists = notes.filter((n) => n.type === "checklist");
+    const checklists = activeNotes.filter((n) => n.type === "checklist");
 
     const items = checklists.flatMap((n) => n.items);
 
@@ -659,7 +734,20 @@ export default function App() {
 
     };
 
-  }, [notes, today]);
+  }, [activeNotes, today]);
+
+  const filterOptions = useMemo<[Filter, string][]>(() => {
+    const base: [Filter, string][] = [
+      ["all", "All"],
+      ["today", "Today"],
+      ["overdue", "Overdue"],
+      ["notes", "Notes"],
+      ["checklists", "Checklists"],
+      ["pinned", "Pinned"],
+    ];
+    if (archivedNotes.length > 0 || filter === "archived") base.push(["archived", "Archived"]);
+    return base;
+  }, [archivedNotes.length, filter]);
 
   const homeSections = useMemo<HomeSection[]>(() => {
 
@@ -667,7 +755,7 @@ export default function App() {
 
     const useSections = !q && filter === "all" && sortMode === "updated";
 
-    if (!useSections) return [{ key: "results", title: q || filter !== "all" ? "Results" : "Recent", subtitle: `${visibleNotes.length} item${visibleNotes.length !== 1 ? "s" : ""}`, items: visibleNotes }];
+    if (!useSections) return [{ key: "results", title: q || filter !== "all" ? (filter === "archived" && !q ? "Archive" : "Results") : "Recent", subtitle: `${visibleNotes.length} item${visibleNotes.length !== 1 ? "s" : ""}`, items: visibleNotes }];
 
     const overdue: Note[] = [];
 
@@ -725,6 +813,19 @@ export default function App() {
 
   };
 
+  const openCreate = () => { setSelectionMode(false); setSelectedIds([]); setCreateOpen(true); };
+
+  const createFrom = (type: NoteType) => {
+    setCreateOpen(false);
+    openNew(type);
+  };
+
+  const createFromTemplate = (template: NoteTemplate) => {
+    setCreateOpen(false);
+    setEditing(createNoteFromTemplate(template));
+    setIsNew(true);
+  };
+
   const openNewForDate = (dateKey: string, type: NoteType = "note") => {
 
     openNew(type, { date: dateKey, repeat: "none" });
@@ -746,6 +847,134 @@ export default function App() {
   const closeView = () => { setViewing(null); };
 
   const editFromView = () => { if (!viewing) return; const n = viewing; setViewing(null); openEdit(n); };
+
+  const clearCardPress = () => {
+    if (cardPressTimer.current) { window.clearTimeout(cardPressTimer.current); cardPressTimer.current = null; }
+    cardPressId.current = null;
+  };
+
+  const beginCardPress = (id: string, e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || selectionMode) return;
+    if ((e.target as HTMLElement).closest(".card-actions, .card-checklist, .tags")) return;
+    clearCardPress();
+    if (cardPressResetTimer.current) { window.clearTimeout(cardPressResetTimer.current); cardPressResetTimer.current = null; }
+    cardPressTriggered.current = false;
+    cardPressStart.current = { x: e.clientX, y: e.clientY };
+    cardPressId.current = id;
+    cardPressTimer.current = window.setTimeout(() => {
+      if (cardPressId.current !== id) return;
+      cardPressTimer.current = null;
+      cardPressTriggered.current = true;
+      setSelectionMode(true);
+      setSelectedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      vibrate(12);
+      // If the browser does not synthesize a click after the long press, don't swallow the next one.
+      cardPressResetTimer.current = window.setTimeout(() => { cardPressTriggered.current = false; }, 900);
+    }, 420);
+  };
+
+  const moveCardPress = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!cardPressId.current) return;
+    if (Math.abs(e.clientX - cardPressStart.current.x) > 8 || Math.abs(e.clientY - cardPressStart.current.y) > 8) {
+      clearCardPress();
+    }
+  };
+
+  const endCardPress = () => { clearCardPress(); };
+
+  const activateCard = (note: Note) => {
+    if (cardPressTriggered.current) { cardPressTriggered.current = false; return; }
+    if (selectionMode) {
+      setSelectedIds((prev) => toggleId(prev, note.id));
+      return;
+    }
+    openView(note);
+  };
+
+  const startSelection = () => {
+    setSelectionMode(true);
+    setSelectedIds([]);
+  };
+
+  const clearSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  };
+
+  const selectAllVisible = () => {
+    setSelectedIds((prev) => toggleAllIds(prev, visibleNotes.map((n) => n.id)));
+  };
+
+  const bulkPin = () => {
+    if (selectedNotes.length === 0) return;
+    const target = !allSelectedPinned;
+    const before = selectedNotes.map((n) => ({ id: n.id, pinned: n.pinned }));
+    setNotes((prev) => prev.map((n) => (before.some((b) => b.id === n.id) ? { ...n, pinned: target } : n)));
+    showNotice(`${target ? "Pinned" : "Unpinned"} ${before.length} item${before.length === 1 ? "" : "s"}`, {
+      icon: target ? "star-filled" : "star",
+      undo: () => setNotes((prev) => prev.map((n) => {
+        const old = before.find((b) => b.id === n.id);
+        return old ? { ...n, pinned: old.pinned } : n;
+      })),
+    });
+  };
+
+  const bulkComplete = () => {
+    if (selectedNotes.length === 0) return;
+    const target = !allSelectedCompleted;
+    const stamp = new Date().toISOString();
+    const before = selectedNotes.map((n) => ({ id: n.id, completedAt: n.completedAt }));
+    vibrate(target ? 15 : 8);
+    setNotes((prev) => prev.map((n) => (before.some((b) => b.id === n.id) ? { ...n, completedAt: target ? stamp : undefined } : n)));
+    showNotice(`${target ? "Marked" : "Reopened"} ${before.length} item${before.length === 1 ? "" : "s"}`, {
+      undo: () => setNotes((prev) => prev.map((n) => {
+        const old = before.find((b) => b.id === n.id);
+        return old ? { ...n, completedAt: old.completedAt } : n;
+      })),
+    });
+  };
+
+  const bulkArchive = () => {
+    if (selectedNotes.length === 0) return;
+    const target = !allSelectedArchived;
+    const stamp = new Date().toISOString();
+    const before = selectedNotes.map((n) => ({ id: n.id, archivedAt: n.archivedAt }));
+    setNotes((prev) => prev.map((n) => (before.some((b) => b.id === n.id) ? { ...n, archivedAt: target ? stamp : undefined } : n)));
+    clearSelection();
+    showNotice(`${target ? "Archived" : "Unarchived"} ${before.length} item${before.length === 1 ? "" : "s"}`, {
+      icon: "archive",
+      undo: () => setNotes((prev) => prev.map((n) => {
+        const old = before.find((b) => b.id === n.id);
+        return old ? { ...n, archivedAt: old.archivedAt } : n;
+      })),
+    });
+  };
+
+  const bulkDelete = () => {
+    if (selectedNotes.length === 0) return;
+    const stamp = new Date().toISOString();
+    const before = selectedNotes.map((n) => ({ id: n.id, deletedAt: n.deletedAt }));
+    setNotes((prev) => prev.map((n) => (before.some((b) => b.id === n.id) ? { ...n, deletedAt: stamp } : n)));
+    clearSelection();
+    showNotice(`Moved ${before.length} item${before.length === 1 ? "" : "s"} to trash`, {
+      undo: () => setNotes((prev) => prev.map((n) => {
+        const old = before.find((b) => b.id === n.id);
+        return old ? { ...n, deletedAt: old.deletedAt } : n;
+      })),
+    });
+  };
+
+  const toggleArchive = (id: string) => {
+    const note = notes.find((n) => n.id === id);
+    if (!note) return;
+    const wasArchived = isArchived(note);
+    const stamp = new Date().toISOString();
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, archivedAt: wasArchived ? undefined : stamp } : n)));
+    showNotice(wasArchived ? "Unarchived" : "Archived", {
+      icon: "archive",
+      undo: () => setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, archivedAt: note.archivedAt } : n))),
+    });
+  };
 
   const saveEditor = (noteOverride?: Note) => {
 
@@ -915,6 +1144,10 @@ export default function App() {
         schedule: src.schedule ? { ...src.schedule } : null,
 
         pinned: false,
+
+        completedAt: undefined,
+
+        archivedAt: undefined,
 
         createdAt: now,
 
@@ -1112,7 +1345,7 @@ export default function App() {
 
   return (
 
-    <div className="app-shell">
+    <div className={`app-shell ${selectionMode ? "selection-active" : ""}`}>
 
       {saveError && (
         <div className="save-banner" role="status">
@@ -1191,9 +1424,22 @@ export default function App() {
 
             )}
 
+            {tab === "home" && (
+
+              <button
+                className={`icon-btn select-toggle ${selectionMode ? "active" : ""}`}
+                aria-label={selectionMode ? "Cancel selection" : "Select items"}
+                aria-pressed={selectionMode}
+                onClick={() => (selectionMode ? clearSelection() : startSelection())}
+              >
+                <Icon name={selectionMode ? "close" : "select"} size={19} />
+              </button>
+
+            )}
+
             {tab !== "settings" && (
 
-              <button className="primary-btn new-btn compact" onClick={() => openNew("note")}>
+              <button className="primary-btn new-btn compact" onClick={openCreate}>
 
                 <Icon name="plus" size={18} />
 
@@ -1218,6 +1464,19 @@ export default function App() {
         </div>
 
       </header>
+
+      {tab === "home" && selectionMode && (
+        <div className="select-bar" role="status" aria-live="polite">
+          <button className="ghost-btn compact-btn select-cancel" onClick={clearSelection}>
+            <Icon name="close" size={15} />
+            <span>Cancel</span>
+          </button>
+          <span className="select-count"><strong>{selectedIds.length}</strong> selected</span>
+          <button className="ghost-btn compact-btn" onClick={selectAllVisible}>
+            {allVisibleSelected ? "Clear all" : "Select all"}
+          </button>
+        </div>
+      )}
 
       {tab === "home" && (
 
@@ -1261,7 +1520,7 @@ export default function App() {
 
                 value={query}
 
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setSelectedIds([]); }}
 
                 placeholder="Search notes, tags, tasks..."
 
@@ -1302,21 +1561,7 @@ export default function App() {
                 onPointerLeave={() => { chipDrag.current.down = false; }}
                 onPointerCancel={() => { chipDrag.current.down = false; }}
                 onClickCapture={(e) => { if (chipDrag.current.moved) { e.preventDefault(); e.stopPropagation(); } }}
-              >{([
-
-                  ["all", "All"],
-
-                  ["today", "Today"],
-
-                  ["overdue", "Overdue"],
-
-                  ["notes", "Notes"],
-
-                  ["checklists", "Checklists"],
-
-                  ["pinned", "Pinned"],
-
-                ] as [Filter, string][]).map(([f, label]) => (
+              >{filterOptions.map(([f, label]) => (
 
                   <button
 
@@ -1326,7 +1571,7 @@ export default function App() {
 
                     aria-pressed={filter === f}
 
-                    onClick={() => setFilter(f)}
+                    onClick={() => { setFilter(f); setSelectedIds([]); }}
 
                   >
 
@@ -1448,7 +1693,7 @@ export default function App() {
 
         <CalendarView
 
-          notes={notes}
+          notes={activeNotes}
 
           onView={openView}
 
@@ -1464,15 +1709,31 @@ export default function App() {
 
             <div className="empty">
 
-              <span className="empty-icon" aria-hidden="true"><Icon name={notes.length === 0 ? "note" : "search"} size={20} /></span>
+              <span className="empty-icon" aria-hidden="true"><Icon name={filter === "archived" ? "archive" : activeNotes.length === 0 ? "note" : "search"} size={20} /></span>
 
-              <strong>{notes.length === 0 ? "No notes yet" : "No items found"}</strong>
+              <strong>{filter === "archived" ? "Archive is empty" : activeNotes.length === 0 ? "No active items" : "No items found"}</strong>
 
-              <span>{notes.length === 0 ? "Tap + to create your first note or checklist." : "Try a different search, filter, or sort."}</span>
+              <span>
+                {filter === "archived"
+                  ? "Archived items stay out of your lists, stats and calendar. Archive an item to find it here."
+                  : activeNotes.length === 0
+                    ? archivedNotes.length > 0
+                      ? "Everything is archived. Open the archive to browse it."
+                      : "Tap + to create your first note or checklist."
+                    : "Try a different search, filter, or sort."}
+              </span>
 
-              {notes.length === 0 ? (
+              {filter === "archived" ? (
 
-                <button className="primary-btn" onClick={() => openNew("note")} style={{ marginTop: 8 }}>Create a note</button>
+                <button className="ghost-btn" onClick={() => setFilter("all")} style={{ marginTop: 8 }}>Back to all items</button>
+
+              ) : activeNotes.length === 0 ? (
+
+                archivedNotes.length > 0 ? (
+                  <button className="primary-btn" onClick={() => setFilter("archived")} style={{ marginTop: 8 }}>Open archive</button>
+                ) : (
+                  <button className="primary-btn" onClick={openCreate} style={{ marginTop: 8 }}>Create a note</button>
+                )
 
               ) : (query || filter !== "all") ? (
 
@@ -1526,16 +1787,29 @@ export default function App() {
 
                           key={note.id}
 
-                          className={`note-card ${viewMode === "list" ? "list-card" : ""} color-${note.color || "blue"}`}
+                          className={`note-card ${viewMode === "list" ? "list-card" : ""} color-${note.color || "blue"} ${selectionMode && selectedIds.includes(note.id) ? "selected" : ""}`}
 
+                          onPointerDown={(e) => beginCardPress(note.id, e)}
+                          onPointerMove={moveCardPress}
+                          onPointerUp={endCardPress}
+                          onPointerCancel={endCardPress}
+                          onPointerLeave={endCardPress}
+                          onContextMenu={(e) => e.preventDefault()}
                         >
 
                           <button
                             type="button"
                             className="card-hit"
-                            aria-label={`Open ${note.title || (note.type === "checklist" ? "untitled checklist" : "untitled note")}`}
-                            onClick={() => openView(note)}
+                            aria-label={selectionMode ? `${selectedIds.includes(note.id) ? "Deselect" : "Select"} ${note.title || "untitled item"}` : `Open ${note.title || (note.type === "checklist" ? "untitled checklist" : "untitled note")}`}
+                            aria-pressed={selectionMode ? selectedIds.includes(note.id) : undefined}
+                            onClick={() => activateCard(note)}
                           />
+
+                          {selectionMode && (
+                            <span className={`select-mark ${selectedIds.includes(note.id) ? "on" : ""}`} aria-hidden="true">
+                              {selectedIds.includes(note.id) && <Icon name="check" size={14} />}
+                            </span>
+                          )}
 
                           <div className={`card-accent color-${note.color || "blue"}`} aria-hidden="true" />
 
@@ -1549,7 +1823,7 @@ export default function App() {
 
                           )}
 
-                          <div className="note-card-main">
+                          <div className="note-card-main" aria-hidden={selectionMode || undefined}>
 
                             <div className="note-card-header">
 
@@ -1677,6 +1951,8 @@ export default function App() {
 
                                       checked={item.done}
 
+                                      disabled={selectionMode}
+
                                       onChange={() => toggleChecklistItem(note.id, item.id)}
 
                                       aria-label={`${item.done ? "Uncheck" : "Check"} ${item.text || "item"} in ${note.title || (note.type === "checklist" ? "untitled checklist" : "untitled note")}`}
@@ -1699,6 +1975,8 @@ export default function App() {
 
                                     onClick={(e) => { e.stopPropagation(); setExpandedCards((prev) => ({ ...prev, [note.id]: !prev[note.id] })); }}
 
+                                    disabled={selectionMode}
+
                                     aria-expanded={expanded}
 
                                     aria-label={expanded ? "Show fewer checklist items" : `Show ${hiddenCount} more checklist items`}
@@ -1719,7 +1997,7 @@ export default function App() {
 
                             <div className="note-card-footer">
 
-                              <div className="tags">{note.tags.slice(0, 3).map((t) => <button type="button" key={t} className="tag tag-btn" aria-label={`Filter by tag ${t}`} onClick={(e) => { e.stopPropagation(); setQuery(t); }}>#{highlighted(t, query)}</button>)}</div>
+                              <div className="tags">{note.tags.slice(0, 3).map((t) => <button type="button" key={t} tabIndex={selectionMode ? -1 : undefined} className="tag tag-btn" aria-label={`Filter by tag ${t}`} onClick={(e) => { e.stopPropagation(); setQuery(t); }}>#{highlighted(t, query)}</button>)}</div>
 
                               <div className="card-foot-right">
 
@@ -1789,9 +2067,49 @@ export default function App() {
 
       </nav>
 
-      {tab !== "settings" && (
+      {tab === "home" && selectionMode && selectedIds.length > 0 && (
 
-        <button className="fab" aria-label="Create new note" onClick={() => openNew("note")}>
+        <div className="bulk-bar" role="toolbar" aria-label="Bulk actions">
+
+          <button type="button" className="bulk-action" onClick={bulkPin}>
+
+            <Icon name={allSelectedPinned ? "star-filled" : "star"} size={19} />
+
+            <span>{allSelectedPinned ? "Unpin" : "Pin"}</span>
+
+          </button>
+
+          <button type="button" className="bulk-action" onClick={bulkComplete}>
+
+            <Icon name="check" size={19} />
+
+            <span>{allSelectedCompleted ? "Reopen" : "Complete"}</span>
+
+          </button>
+
+          <button type="button" className="bulk-action" onClick={bulkArchive}>
+
+            <Icon name="archive" size={19} />
+
+            <span>{allSelectedArchived ? "Unarchive" : "Archive"}</span>
+
+          </button>
+
+          <button type="button" className="bulk-action danger" onClick={bulkDelete}>
+
+            <Icon name="trash" size={19} />
+
+            <span>Delete</span>
+
+          </button>
+
+        </div>
+
+      )}
+
+      {tab !== "settings" && !selectionMode && (
+
+        <button className="fab" aria-label="Create new item" onClick={openCreate}>
 
           <Icon name="plus" size={26} />
 
@@ -1814,6 +2132,22 @@ export default function App() {
           onShare={shareNote}
 
           onTagFilter={(tag) => { setQuery(tag); setViewing(null); }}
+
+          onArchive={() => { const id = viewing.id; setViewing(null); toggleArchive(id); }}
+
+        />
+
+      )}
+
+      {createOpen && (
+
+        <CreateSheet
+
+          onCreate={createFrom}
+
+          onTemplate={createFromTemplate}
+
+          onClose={() => setCreateOpen(false)}
 
         />
 

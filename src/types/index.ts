@@ -28,8 +28,10 @@ export interface Note {
   schedule?: Schedule | null;
   /** Date key of the last day a repeating checklist was reset. */
   checklistResetAt?: string;
-  /** Set when the user marks the item complete; it leaves overdue/today lists. */
+  /** Set when the item is marked complete; it leaves overdue/today lists. */
   completedAt?: string;
+  /** Set when the item is archived; hidden from normal lists and stats but kept searchable. */
+  archivedAt?: string;
   /** Set when the item is moved to trash; it is hidden everywhere else. */
   deletedAt?: string;
   updatedAt: string;

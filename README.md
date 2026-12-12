@@ -7,6 +7,9 @@ Everything stays on the device: no account, no ads, no tracking, no cloud sync.
 ## Features
 
 - **Notes and checklists** with colors, tags, pinning and duplication
+- **Quick create** - a creation sheet with note/checklist choices and five ready-made templates (grocery, packing, meeting, daily reset, weekly review)
+- **Archive** - move finished items off the working list without deleting them; browse and restore them from the Archive filter
+- **Multi-select** - tap Select or long-press a card to pin, complete, archive or delete several items at once, with undo
 - **Day-based scheduling** - start date, repeats (daily, weekdays, weekly, monthly, custom weekdays) and an optional end date
 - **Calendar planner** - open any day to see its agenda, then add or review items
 - **Read-only overview** before editing, with one-tap edit
@@ -32,7 +35,7 @@ Everything stays on the device: no account, no ads, no tracking, no cloud sync.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests (scheduler, storage, trash, share, haptics)
+npm test           # unit tests (scheduler, storage, trash, archive, selection, templates, share, haptics)
 npm run typecheck
 npm run build
 ```

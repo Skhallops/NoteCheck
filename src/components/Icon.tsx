@@ -22,7 +22,9 @@ export type IconName =
   | "edit"
   | "download"
   | "upload"
-  | "share";
+  | "share"
+  | "archive"
+  | "select";
 
 interface Props extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: IconName;
@@ -196,6 +198,20 @@ export default function Icon({ name, size = 20, ...props }: Props) {
           <circle cx="6" cy="12" r="3" />
           <circle cx="18" cy="19" r="3" />
           <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+        </svg>
+      );
+    case "archive":
+      return (
+        <svg {...svg}>
+          <path d="M4 7.5h16V20H4z" />
+          <path d="M3 4.5h18v3H3zM9.5 11.5h5" />
+        </svg>
+      );
+    case "select":
+      return (
+        <svg {...svg}>
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path d="m8 12 2.5 2.5L16 9" />
         </svg>
       );
     default:
